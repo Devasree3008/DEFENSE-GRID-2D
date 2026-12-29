@@ -26,8 +26,104 @@
   const restartBtn = document.getElementById("restart-btn");
   const nextLevelBtn = document.getElementById("next-level-btn");
   const hudSectorEl = document.getElementById("hud-sector");
+  const muteBtn = document.getElementById("mute-btn");
 
   const CONNECTION_COST = 40;
+
+  // Web Audio API Sound System
+  const audio = {
+    ctx: null,
+    muted: false,
+    bgmGain: null,
+    bgmStarted: false,
+  };
+
+  function ensureAudio() {
+    if (!audio.ctx) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (AudioCtx) {
+        audio.ctx = new AudioCtx();
+      }
+    }
+    if (audio.ctx && audio.ctx.state === "suspended") {
+      audio.ctx.resume();
+    }
+    if (audio.ctx && !audio.bgmStarted && !audio.muted) {
+      startBackgroundDrone();
+    }
+  }
+
+  function startBackgroundDrone() {
+    if (!audio.ctx || audio.bgmStarted) return;
+    audio.bgmStarted = true;
+    const osc = audio.ctx.createOscillator();
+    const gain = audio.ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.value = 55;
+    gain.gain.value = audio.muted ? 0 : 0.035;
+    osc.connect(gain);
+    gain.connect(audio.ctx.destination);
+    osc.start();
+    audio.bgmGain = gain;
+  }
+
+  function playTone(freq, duration, type = "sine", volume = 0.08, endFreq = null) {
+    if (audio.muted || !audio.ctx) return;
+    const now = audio.ctx.currentTime;
+    const osc = audio.ctx.createOscillator();
+    const gain = audio.ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    if (endFreq !== null) {
+      osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
+    }
+    gain.gain.setValueAtTime(volume, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+    osc.connect(gain);
+    gain.connect(audio.ctx.destination);
+    osc.start(now);
+    osc.stop(now + duration);
+  }
+
+  function playConnectSound(connected) {
+    if (connected) {
+      playTone(440, 0.12, "triangle", 0.08, 660);
+    } else {
+      playTone(480, 0.12, "triangle", 0.06, 280);
+    }
+  }
+
+  function playLaserSound() {
+    playTone(720, 0.07, "sawtooth", 0.04, 260);
+  }
+
+  function playExplosionSound() {
+    playTone(130, 0.18, "square", 0.06, 40);
+  }
+
+  function playWarningSound() {
+    playTone(320, 0.1, "square", 0.06);
+  }
+
+  function playVictorySound() {
+    playTone(523.25, 0.15, "triangle", 0.08);
+    setTimeout(() => playTone(659.25, 0.15, "triangle", 0.08), 110);
+    setTimeout(() => playTone(783.99, 0.25, "triangle", 0.09), 220);
+  }
+
+  function toggleMute() {
+    audio.muted = !audio.muted;
+    if (audio.bgmGain) {
+      audio.bgmGain.gain.value = audio.muted ? 0 : 0.035;
+    }
+    if (!audio.muted) {
+      ensureAudio();
+    }
+    if (muteBtn) {
+      muteBtn.textContent = audio.muted ? "AUDIO: OFF" : "AUDIO: ON";
+      muteBtn.classList.toggle("muted", audio.muted);
+    }
+  }
 
   const state = {
     width: 0,
@@ -264,6 +360,7 @@
     if (reactor.hp <= 0 && !reactor.destroyed) {
       reactor.destroyed = true;
       reactor.destructionTime = 0;
+      playWarningSound();
       showEndScreen(false);
       state.debris = [];
       for (let i = 0; i < 36; i++) {
@@ -391,6 +488,7 @@
 
       if (state.time >= state.survivalTarget) {
         state.victory = true;
+        playVictorySound();
         showEndScreen(true);
       }
     }
@@ -956,6 +1054,7 @@
   }
 
   function spawnExplosion(x, y) {
+    playExplosionSound();
     const sparks = [];
     for (let i = 0; i < 12; i++) {
       const a = Math.random() * Math.PI * 2;
@@ -1009,6 +1108,7 @@
       if (target) {
         node.fireCooldown = 0.45;
         target.hp -= 22;
+        playLaserSound();
         beams.push({
           x1: node.x,
           y1: node.y,
@@ -1240,12 +1340,14 @@
 
     if (existingIndex >= 0) {
       state.connections.splice(existingIndex, 1);
+      playConnectSound(false);
       state.reactor.energy = Math.min(
         state.reactor.maxEnergy,
         state.reactor.energy + CONNECTION_COST * 0.5
       );
     } else {
       if (state.reactor.energy < CONNECTION_COST) {
+        playWarningSound();
         if (tutorialTextEl) {
           tutorialTextEl.textContent = `LOW ENERGY! Need ${CONNECTION_COST} energy to link nodes.`;
         }
@@ -1253,6 +1355,7 @@
       }
       state.reactor.energy -= CONNECTION_COST;
       state.connections.push({ a, b });
+      playConnectSound(true);
     }
   }
 
@@ -1531,6 +1634,7 @@
   }
 
   function handleCanvasClick(event) {
+    ensureAudio();
     const rect = canvas.getBoundingClientRect();
     const clickX = event.clientX - rect.left;
     const clickY = event.clientY - rect.top;
@@ -1585,6 +1689,9 @@
     }
     if (nextLevelBtn) {
       nextLevelBtn.addEventListener("click", () => startLevel(2));
+    }
+    if (muteBtn) {
+      muteBtn.addEventListener("click", toggleMute);
     }
     window.addEventListener("keydown", (e) => {
       if (e.key === "k" || e.key === "K") {

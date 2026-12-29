@@ -111,6 +111,24 @@ body {
   text-shadow: 0 0 10px rgba(255, 71, 87, 0.7);
 }
 
+#mute-btn {
+  padding: 4px 10px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--cyan);
+  background: rgba(0, 229, 255, 0.1);
+  border: 1px solid var(--border-glow);
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+#mute-btn.muted {
+  color: var(--text-muted);
+  border-color: rgba(108, 138, 166, 0.35);
+  background: transparent;
+}
+
 #viewport {
   position: relative;
   flex: 1;
