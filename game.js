@@ -177,7 +177,10 @@
       shieldEl.classList.toggle("critical", shieldPct === 0);
     }
     if (energyEl) {
-      energyEl.textContent = String(Math.floor(reactor.energy));
+      const currentEnergy = Math.floor(reactor.energy);
+      energyEl.textContent = `${currentEnergy}/${reactor.maxEnergy}`;
+      energyEl.classList.toggle("warning", currentEnergy < CONNECTION_COST && currentEnergy > 15);
+      energyEl.classList.toggle("critical", currentEnergy <= 15);
     }
     if (waveEl) {
       waveEl.textContent = String(state.wave).padStart(2, "0");
@@ -1139,22 +1142,18 @@
 
     if (existingIndex >= 0) {
       state.connections.splice(existingIndex, 1);
-      if (state.level === 2) {
-        state.reactor.energy = Math.min(
-          state.reactor.maxEnergy,
-          state.reactor.energy + CONNECTION_COST * 0.5
-        );
-      }
+      state.reactor.energy = Math.min(
+        state.reactor.maxEnergy,
+        state.reactor.energy + CONNECTION_COST * 0.5
+      );
     } else {
-      if (state.level === 2 && state.reactor.energy < CONNECTION_COST) {
+      if (state.reactor.energy < CONNECTION_COST) {
         if (tutorialTextEl) {
-          tutorialTextEl.textContent = `Insufficient energy! Need ${CONNECTION_COST} energy to link nodes.`;
+          tutorialTextEl.textContent = `LOW ENERGY! Need ${CONNECTION_COST} energy to link nodes.`;
         }
         return;
       }
-      if (state.level === 2) {
-        state.reactor.energy -= CONNECTION_COST;
-      }
+      state.reactor.energy -= CONNECTION_COST;
       state.connections.push({ a, b });
     }
   }
