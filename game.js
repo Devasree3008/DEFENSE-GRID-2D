@@ -12,6 +12,7 @@
   const shieldEl = document.getElementById("reactor-shield");
   const energyEl = document.getElementById("energy-val");
   const nodeStatusEl = document.getElementById("node-status");
+  const gridCompletionEl = document.getElementById("grid-completion");
 
   const state = {
     width: 0,
@@ -146,6 +147,15 @@
       } else {
         nodeStatusEl.textContent = `NODE: NONE | LINKS: ${state.connections.length}`;
       }
+    }
+    if (gridCompletionEl) {
+      const protectedCount = getProtectedSectorCount();
+      const total = state.nodes.length || 6;
+      const pct = Math.round((protectedCount / total) * 100);
+      gridCompletionEl.textContent =
+        protectedCount === total
+          ? `GRID: ${protectedCount}/${total} (100% SEALED)`
+          : `GRID: ${protectedCount}/${total} (${pct}%)`;
     }
   }
 
@@ -568,6 +578,61 @@
     ctx.restore();
   }
 
+  function isEdgeConnected(id1, id2) {
+    const a = Math.min(id1, id2);
+    const b = Math.max(id1, id2);
+    return state.connections.some((c) => c.a === a && c.b === b);
+  }
+
+  function getProtectedSectorCount() {
+    const { nodes } = state;
+    if (nodes.length < 2) return 0;
+    let count = 0;
+    for (let i = 0; i < nodes.length; i++) {
+      const n1 = nodes[i];
+      const n2 = nodes[(i + 1) % nodes.length];
+      if (isEdgeConnected(n1.id, n2.id)) {
+        count += 1;
+      }
+    }
+    return count;
+  }
+
+  function drawDefenseZones() {
+    const { nodes, reactor } = state;
+    if (nodes.length < 2) return;
+
+    ctx.save();
+    for (let i = 0; i < nodes.length; i++) {
+      const n1 = nodes[i];
+      const n2 = nodes[(i + 1) % nodes.length];
+      const isProtected = isEdgeConnected(n1.id, n2.id);
+
+      ctx.beginPath();
+      ctx.moveTo(reactor.x, reactor.y);
+      ctx.lineTo(n1.x, n1.y);
+      ctx.lineTo(n2.x, n2.y);
+      ctx.closePath();
+
+      if (isProtected) {
+        ctx.fillStyle = "rgba(44, 245, 156, 0.12)";
+        ctx.fill();
+      } else {
+        ctx.fillStyle = "rgba(255, 71, 87, 0.06)";
+        ctx.fill();
+        ctx.strokeStyle = "rgba(255, 71, 87, 0.25)";
+        ctx.lineWidth = 1;
+        ctx.setLineDash([5, 6]);
+        ctx.beginPath();
+        ctx.moveTo(n1.x, n1.y);
+        ctx.lineTo(n2.x, n2.y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+    }
+    ctx.restore();
+  }
+
   function toggleNodeConnection(id1, id2) {
     if (id1 === id2) return;
     const a = Math.min(id1, id2);
@@ -716,6 +781,7 @@
     drawEnvironmentalEffects();
     drawSectorRingsAndConduits();
     drawParticles();
+    drawDefenseZones();
     drawNodeConnections();
     drawDefenseNodes();
     drawCentralReactor();
