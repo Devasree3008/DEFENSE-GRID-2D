@@ -64,6 +64,7 @@
     debris: [],
     nodes: [],
     connections: [],
+    envSwitches: [],
     enemies: [],
     beams: [],
     explosions: [],
@@ -121,6 +122,23 @@
     for (const node of state.nodes) {
       node.x = state.reactor.x + Math.cos(node.angle) * orbitRadius;
       node.y = state.reactor.y + Math.sin(node.angle) * orbitRadius;
+    }
+    positionEnvSwitches();
+  }
+
+  function initEnvSwitches() {
+    state.envSwitches = [
+      { id: 1, label: "SW-01", angle: Math.PI, x: 0, y: 0, radius: 14, active: false, timer: 0, cooldown: 0 },
+      { id: 2, label: "SW-02", angle: 0, x: 0, y: 0, radius: 14, active: false, timer: 0, cooldown: 0 },
+    ];
+    positionEnvSwitches();
+  }
+
+  function positionEnvSwitches() {
+    const swDist = Math.max(150, Math.min(state.width, state.height) * 0.36);
+    for (const sw of state.envSwitches) {
+      sw.x = state.reactor.x + Math.cos(sw.angle) * swDist;
+      sw.y = state.reactor.y + Math.sin(sw.angle) * swDist;
     }
   }
 
@@ -350,6 +368,7 @@
 
       updateEnemies(dt);
       updateCombat(dt);
+      updateEnvSwitches(dt);
       state.wave = 1 + Math.floor(state.time / 25);
 
       if (state.time >= state.survivalTarget) {
@@ -968,6 +987,95 @@
     ctx.restore();
   }
 
+  function updateEnvSwitches(dt) {
+    const { envSwitches, enemies, reactor } = state;
+    const barrierRadius = Math.max(150, Math.min(state.width, state.height) * 0.36);
+
+    for (const sw of envSwitches) {
+      if (sw.active) {
+        sw.timer -= dt;
+        if (sw.timer <= 0) {
+          sw.active = false;
+          sw.timer = 0;
+          sw.cooldown = 4.0;
+        } else {
+          // Barrier blocks/damages enemies in this switch's 120-degree arc
+          for (let i = enemies.length - 1; i >= 0; i--) {
+            const e = enemies[i];
+            const dist = Math.hypot(e.x - reactor.x, e.y - reactor.y);
+            if (Math.abs(dist - barrierRadius) <= e.radius + 8) {
+              const eAngle = Math.atan2(e.y - reactor.y, e.x - reactor.x);
+              let diff = Math.abs(eAngle - sw.angle);
+              if (diff > Math.PI) diff = Math.PI * 2 - diff;
+              if (diff <= Math.PI / 3) {
+                e.hp -= 140 * dt;
+                if (e.hp <= 0) {
+                  spawnExplosion(e.x, e.y);
+                  state.score += 100;
+                  enemies.splice(i, 1);
+                }
+              }
+            }
+          }
+        }
+      } else if (sw.cooldown > 0) {
+        sw.cooldown = Math.max(0, sw.cooldown - dt);
+      }
+    }
+  }
+
+  function drawEnvSwitches() {
+    const { envSwitches, reactor } = state;
+    const barrierRadius = Math.max(150, Math.min(state.width, state.height) * 0.36);
+
+    ctx.save();
+    for (const sw of envSwitches) {
+      // Active barrier arc
+      if (sw.active) {
+        ctx.strokeStyle = "rgba(44, 245, 156, 0.75)";
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.arc(reactor.x, reactor.y, barrierRadius, sw.angle - Math.PI / 3, sw.angle + Math.PI / 3);
+        ctx.stroke();
+
+        ctx.strokeStyle = "rgba(44, 245, 156, 0.2)";
+        ctx.lineWidth = 14;
+        ctx.beginPath();
+        ctx.arc(reactor.x, reactor.y, barrierRadius, sw.angle - Math.PI / 3, sw.angle + Math.PI / 3);
+        ctx.stroke();
+      }
+
+      // Switch pad
+      ctx.fillStyle = sw.active ? "#123d2e" : sw.cooldown > 0 ? "#241820" : "#0e2238";
+      ctx.strokeStyle = sw.active
+        ? "#2cf59c"
+        : sw.cooldown > 0
+          ? "rgba(255, 176, 32, 0.6)"
+          : "rgba(0, 229, 255, 0.7)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(sw.x, sw.y, sw.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Timer or cooldown arc
+      if (sw.active || sw.cooldown > 0) {
+        const frac = sw.active ? sw.timer / 8.0 : 1 - sw.cooldown / 4.0;
+        ctx.strokeStyle = sw.active ? "#2cf59c" : "#ffb020";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(sw.x, sw.y, sw.radius + 4, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * frac);
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = "#e4f4ff";
+      ctx.font = "bold 9px Consolas, monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(sw.label, sw.x, sw.y + 3);
+    }
+    ctx.restore();
+  }
+
   function isEdgeConnected(id1, id2) {
     const a = Math.min(id1, id2);
     const b = Math.max(id1, id2);
@@ -1189,6 +1297,7 @@
     drawDefenseZones();
     drawNodeConnections();
     drawDefenseNodes();
+    drawEnvSwitches();
     drawEnemies();
     drawCombatEffects();
     drawCentralReactor();
@@ -1225,6 +1334,17 @@
     const clickX = event.clientX - rect.left;
     const clickY = event.clientY - rect.top;
 
+    // Check environmental switches first
+    for (const sw of state.envSwitches) {
+      if (Math.hypot(clickX - sw.x, clickY - sw.y) <= sw.radius + 8) {
+        if (!sw.active && sw.cooldown <= 0) {
+          sw.active = true;
+          sw.timer = 8.0;
+        }
+        return;
+      }
+    }
+
     let hitNode = null;
     for (const node of state.nodes) {
       const dist = Math.hypot(clickX - node.x, clickY - node.y);
@@ -1252,6 +1372,7 @@
     resizeCanvas();
     initParticles();
     initDefenseNodes();
+    initEnvSwitches();
     updateHud();
     window.addEventListener("resize", resizeCanvas);
     canvas.addEventListener("click", handleCanvasClick);
