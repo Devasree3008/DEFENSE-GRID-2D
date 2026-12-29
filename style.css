@@ -300,16 +300,23 @@ body {
 }
 
 #restart-btn,
-#next-level-btn {
-  padding: 10px 24px;
-  font-size: 0.85rem;
+#next-level-btn,
+#end-menu-btn {
+  padding: 10px 20px;
+  font-size: 0.82rem;
   font-weight: 700;
-  letter-spacing: 0.15em;
+  letter-spacing: 0.14em;
   color: var(--bg-deep);
   background: var(--cyan);
   border: none;
   border-radius: 4px;
   cursor: pointer;
+}
+
+#end-menu-btn {
+  color: var(--text-main);
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--border-glow);
 }
 
 #next-level-btn {

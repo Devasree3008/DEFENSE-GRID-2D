@@ -25,6 +25,7 @@
   const endHpEl = document.getElementById("end-hp");
   const restartBtn = document.getElementById("restart-btn");
   const nextLevelBtn = document.getElementById("next-level-btn");
+  const endMenuBtn = document.getElementById("end-menu-btn");
   const hudSectorEl = document.getElementById("hud-sector");
   const muteBtn = document.getElementById("mute-btn");
   const pauseBtn = document.getElementById("pause-btn");
@@ -523,6 +524,7 @@
       updateEnvSwitches(dt);
 
       if (state.time >= state.survivalTarget) {
+        state.time = state.survivalTarget;
         state.victory = true;
         playVictorySound();
         showEndScreen(true);
@@ -1754,6 +1756,9 @@
     }
     if (nextLevelBtn) {
       nextLevelBtn.addEventListener("click", () => startLevel(2));
+    }
+    if (endMenuBtn) {
+      endMenuBtn.addEventListener("click", openMainMenu);
     }
     if (muteBtn) {
       muteBtn.addEventListener("click", toggleMute);
