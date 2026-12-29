@@ -7,6 +7,7 @@
   const canvas = document.getElementById("game-canvas");
   const ctx = canvas.getContext("2d");
   const fpsEl = document.getElementById("fps-val");
+  const resEl = document.getElementById("viewport-res");
 
   const state = {
     width: 0,
@@ -25,6 +26,9 @@
       pulsePhase: 0,
     },
     particles: [],
+    ambientDust: [],
+    radarAngle: 0,
+    shockwaveRadius: 0,
   };
 
   function initParticles(count = 42) {
@@ -36,6 +40,18 @@
         speed: 14 + Math.random() * 26,
         size: 1 + Math.random() * 2,
         alpha: 0.25 + Math.random() * 0.55,
+      });
+    }
+
+    state.ambientDust = [];
+    for (let i = 0; i < 55; i++) {
+      state.ambientDust.push({
+        x: Math.random(),
+        y: Math.random(),
+        vx: (Math.random() - 0.5) * 0.012,
+        vy: (Math.random() - 0.5) * 0.012,
+        size: 0.8 + Math.random() * 1.6,
+        alpha: 0.15 + Math.random() * 0.35,
       });
     }
   }
@@ -52,11 +68,22 @@
 
     state.reactor.x = state.width * 0.5;
     state.reactor.y = state.height * 0.5;
+
+    if (resEl) {
+      resEl.textContent = `RES: ${state.width}x${state.height}`;
+    }
   }
 
   function update(dt) {
     state.time += dt;
     state.reactor.pulsePhase += dt * 2.4;
+    state.radarAngle = (state.radarAngle + dt * 0.55) % (Math.PI * 2);
+
+    const maxR = Math.min(state.width, state.height) * 0.48;
+    state.shockwaveRadius += dt * 95;
+    if (state.shockwaveRadius > maxR) {
+      state.shockwaveRadius = state.reactor.baseRadius + 10;
+    }
 
     const maxDist = Math.hypot(state.width, state.height) * 0.5;
     for (const p of state.particles) {
@@ -66,6 +93,11 @@
         p.distance = Math.max(140, maxDist * (0.55 + Math.random() * 0.45));
         p.angle = Math.random() * Math.PI * 2;
       }
+    }
+
+    for (const d of state.ambientDust) {
+      d.x = (d.x + d.vx * dt + 1) % 1;
+      d.y = (d.y + d.vy * dt + 1) % 1;
     }
   }
 
@@ -107,13 +139,69 @@
     ctx.stroke();
 
     // Accentuate primary tactical axes
-    ctx.strokeStyle = "rgba(0, 229, 255, 0.14)";
+    ctx.strokeStyle = "rgba(0, 229, 255, 0.18)";
+    ctx.shadowColor = "rgba(0, 229, 255, 0.35)";
+    ctx.shadowBlur = 8;
     ctx.beginPath();
     ctx.moveTo(width * 0.5, 0);
     ctx.lineTo(width * 0.5, height);
     ctx.moveTo(0, height * 0.5);
     ctx.lineTo(width, height * 0.5);
     ctx.stroke();
+
+    // Glowing grid node intersections
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = "rgba(0, 229, 255, 0.22)";
+    const startX = (width * 0.5) % gridSize;
+    const startY = (height * 0.5) % gridSize;
+    for (let x = startX; x < width; x += gridSize * 2) {
+      for (let y = startY; y < height; y += gridSize * 2) {
+        ctx.fillRect(x - 1, y - 1, 2, 2);
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawEnvironmentalEffects() {
+    const { reactor, width, height, radarAngle, shockwaveRadius, ambientDust } = state;
+    const maxR = Math.min(width, height) * 0.44;
+
+    ctx.save();
+
+    // Drifting ambient background particles
+    for (const d of ambientDust) {
+      ctx.fillStyle = `rgba(140, 220, 255, ${d.alpha})`;
+      ctx.beginPath();
+      ctx.arc(d.x * width, d.y * height, d.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Subtle rotating radar sweep
+    const sweepGrad = ctx.createRadialGradient(
+      reactor.x,
+      reactor.y,
+      reactor.baseRadius,
+      reactor.x,
+      reactor.y,
+      maxR
+    );
+    sweepGrad.addColorStop(0, "rgba(0, 229, 255, 0.08)");
+    sweepGrad.addColorStop(1, "rgba(0, 229, 255, 0)");
+    ctx.fillStyle = sweepGrad;
+    ctx.beginPath();
+    ctx.moveTo(reactor.x, reactor.y);
+    ctx.arc(reactor.x, reactor.y, maxR, radarAngle, radarAngle + 0.38);
+    ctx.closePath();
+    ctx.fill();
+
+    // Expanding reactor energy shockwave ring
+    const waveAlpha = Math.max(0, 0.28 * (1 - shockwaveRadius / (maxR * 1.1)));
+    ctx.strokeStyle = `rgba(0, 229, 255, ${waveAlpha})`;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(reactor.x, reactor.y, shockwaveRadius, 0, Math.PI * 2);
+    ctx.stroke();
+
     ctx.restore();
   }
 
@@ -258,6 +346,7 @@
   function render() {
     drawBackground();
     drawTacticalGrid();
+    drawEnvironmentalEffects();
     drawSectorRingsAndConduits();
     drawParticles();
     drawCentralReactor();
