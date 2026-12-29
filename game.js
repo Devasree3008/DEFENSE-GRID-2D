@@ -531,8 +531,15 @@
     state.reactor.shield = state.reactor.maxShield;
     state.reactor.energy = 250;
     state.reactor.damageFlash = 0;
+    state.reactor.shieldFlash = 0;
     state.reactor.destroyed = false;
     state.reactor.destructionTime = 0;
+
+    for (const sw of state.envSwitches) {
+      sw.active = false;
+      sw.timer = 0;
+      sw.cooldown = 0;
+    }
 
     if (endOverlayEl) {
       endOverlayEl.classList.add("hidden");
