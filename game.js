@@ -1067,9 +1067,16 @@
 
     for (const ex of explosions) {
       ctx.strokeStyle = `rgba(255, 150, 60, ${ex.life})`;
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 2.5;
       ctx.beginPath();
       ctx.arc(ex.x, ex.y, ex.radius, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Inner impact flash ring
+      ctx.strokeStyle = `rgba(255, 245, 200, ${ex.life * 0.7})`;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(ex.x, ex.y, ex.radius * 0.55, 0, Math.PI * 2);
       ctx.stroke();
 
       for (const s of ex.sparks) {
@@ -1260,9 +1267,10 @@
       const nodeB = nodes.find((n) => n.id === conn.b);
       if (!nodeA || !nodeB) continue;
 
-      // Outer energy beam glow
+      // Outer energy beam glow (pulsing shimmer)
+      const beamPulse = 5 + Math.sin(time * 8 + i) * 1.8;
       ctx.strokeStyle = "rgba(0, 229, 255, 0.28)";
-      ctx.lineWidth = 6;
+      ctx.lineWidth = beamPulse;
       ctx.beginPath();
       ctx.moveTo(nodeA.x, nodeA.y);
       ctx.lineTo(nodeB.x, nodeB.y);
@@ -1358,10 +1366,11 @@
       ctx.fill();
       ctx.stroke();
 
-      // Activation core dot
-      ctx.fillStyle = node.active ? "#2cf59c" : "#6c8aa6";
+      // Activation core dot with subtle glow pulse
+      const nodePulse = node.active ? 4.2 + Math.sin(time * 4 + node.id) * 1.1 : 4.0;
+      ctx.fillStyle = node.destroyed ? "#ff4757" : node.active ? "#2cf59c" : "#6c8aa6";
       ctx.beginPath();
-      ctx.arc(node.x, node.y, 4.5, 0, Math.PI * 2);
+      ctx.arc(node.x, node.y, nodePulse, 0, Math.PI * 2);
       ctx.fill();
 
       // Node health arc
