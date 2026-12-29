@@ -44,6 +44,8 @@
     debris: [],
     nodes: [],
     connections: [],
+    enemies: [],
+    enemySpawnTimer: 1.5,
     selectedNodeId: null,
     radarAngle: 0,
     shockwaveRadius: 0,
@@ -224,6 +226,8 @@
         state.reactor.maxEnergy,
         state.reactor.energy + state.reactor.energyRegenRate * dt
       );
+
+      updateEnemies(dt);
     }
 
     updateHud();
@@ -578,6 +582,129 @@
     ctx.restore();
   }
 
+  function spawnEnemy() {
+    const { width, height, reactor } = state;
+    const angle = Math.random() * Math.PI * 2;
+    const spawnDist = Math.hypot(width, height) * 0.52;
+    const x = reactor.x + Math.cos(angle) * spawnDist;
+    const y = reactor.y + Math.sin(angle) * spawnDist;
+
+    state.enemies.push({
+      x,
+      y,
+      radius: 10,
+      speed: 48 + Math.random() * 24,
+      hp: 40,
+      maxHp: 40,
+      damage: 12,
+      phase: Math.random() * Math.PI * 2,
+    });
+  }
+
+  function distanceToSegment(px, py, x1, y1, x2, y2) {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const lenSq = dx * dx + dy * dy;
+    if (lenSq === 0) return Math.hypot(px - x1, py - y1);
+    const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / lenSq));
+    return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+  }
+
+  function updateEnemies(dt) {
+    const { reactor, enemies, connections, nodes } = state;
+
+    state.enemySpawnTimer -= dt;
+    if (state.enemySpawnTimer <= 0) {
+      spawnEnemy();
+      state.enemySpawnTimer = 2.2;
+    }
+
+    for (let i = enemies.length - 1; i >= 0; i--) {
+      const e = enemies[i];
+      e.phase += dt * 8;
+
+      const dx = reactor.x - e.x;
+      const dy = reactor.y - e.y;
+      const dist = Math.hypot(dx, dy);
+
+      if (dist > 0.001) {
+        e.x += (dx / dist) * e.speed * dt;
+        e.y += (dy / dist) * e.speed * dt;
+      }
+
+      // Collision with active defense grid beams
+      for (const conn of connections) {
+        const nodeA = nodes.find((n) => n.id === conn.a);
+        const nodeB = nodes.find((n) => n.id === conn.b);
+        if (!nodeA || !nodeB) continue;
+
+        if (distanceToSegment(e.x, e.y, nodeA.x, nodeA.y, nodeB.x, nodeB.y) <= e.radius + 3) {
+          e.hp -= 90 * dt;
+        }
+      }
+
+      if (e.hp <= 0) {
+        enemies.splice(i, 1);
+        continue;
+      }
+
+      // Collision with central reactor
+      if (dist <= reactor.baseRadius + e.radius) {
+        damageReactor(e.damage);
+        enemies.splice(i, 1);
+      }
+    }
+  }
+
+  function drawEnemies() {
+    const { enemies, reactor } = state;
+    if (enemies.length === 0) return;
+
+    ctx.save();
+    for (const e of enemies) {
+      const angle = Math.atan2(reactor.y - e.y, reactor.x - e.x);
+      const pulse = Math.sin(e.phase) * 0.5 + 0.5;
+
+      ctx.save();
+      ctx.translate(e.x, e.y);
+      ctx.rotate(angle);
+
+      // Thruster glow
+      ctx.fillStyle = `rgba(255, 140, 50, ${0.45 + pulse * 0.4})`;
+      ctx.beginPath();
+      ctx.arc(-e.radius * 0.9, 0, 3.5 + pulse * 1.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Enemy hull (sleek diamond/chevron)
+      ctx.fillStyle = "#ff4757";
+      ctx.strokeStyle = "#ffb8b8";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(e.radius + 2, 0);
+      ctx.lineTo(-e.radius * 0.7, -e.radius * 0.75);
+      ctx.lineTo(-e.radius * 0.35, 0);
+      ctx.lineTo(-e.radius * 0.7, e.radius * 0.75);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.restore();
+
+      // Health bar if damaged
+      if (e.hp < e.maxHp) {
+        const barW = 22;
+        const barH = 3;
+        const bx = e.x - barW * 0.5;
+        const by = e.y - e.radius - 8;
+        ctx.fillStyle = "rgba(0, 0, 0, 0.65)";
+        ctx.fillRect(bx, by, barW, barH);
+        ctx.fillStyle = "#ff6b81";
+        ctx.fillRect(bx, by, barW * Math.max(0, e.hp / e.maxHp), barH);
+      }
+    }
+    ctx.restore();
+  }
+
   function isEdgeConnected(id1, id2) {
     const a = Math.min(id1, id2);
     const b = Math.max(id1, id2);
@@ -784,6 +911,7 @@
     drawDefenseZones();
     drawNodeConnections();
     drawDefenseNodes();
+    drawEnemies();
     drawCentralReactor();
   }
 
