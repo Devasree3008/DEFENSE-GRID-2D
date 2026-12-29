@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DEFENSE GRID</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="game-shell">
+    <header id="hud-top" aria-label="Tactical HUD">
+      <div class="hud-brand">
+        <span class="status-dot" aria-hidden="true"></span>
+        <h1>DEFENSE GRID</h1>
+        <span class="hud-tag">SECTOR 01 // ONLINE</span>
+      </div>
+      <div class="hud-metrics">
+        <div class="metric">
+          <span class="metric-label">REACTOR</span>
+          <span id="reactor-hp" class="metric-value">100%</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">ENERGY</span>
+          <span id="energy-val" class="metric-value">250</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">WAVE</span>
+          <span id="wave-val" class="metric-value">01</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">FPS</span>
+          <span id="fps-val" class="metric-value">60</span>
+        </div>
+      </div>
+    </header>
+
+    <main id="viewport">
+      <canvas id="game-canvas" aria-label="Defense Grid Battlefield"></canvas>
+    </main>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>

@@ -1,0 +1,116 @@
+:root {
+  --bg-deep: #040811;
+  --bg-panel: rgba(8, 18, 34, 0.85);
+  --border-glow: rgba(0, 229, 255, 0.3);
+  --cyan: #00e5ff;
+  --cyan-dim: #5ec8d8;
+  --text-main: #e4f4ff;
+  --text-muted: #6c8aa6;
+  --accent-green: #2cf59c;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: var(--bg-deep);
+  color: var(--text-main);
+  font-family: "Segoe UI", "Roboto", "Consolas", monospace, sans-serif;
+  user-select: none;
+}
+
+#game-shell {
+  display: flex;
+  flex-direction: column;
+  width: 100vw;
+  height: 100vh;
+  background: radial-gradient(circle at center, #091526 0%, #040811 75%);
+}
+
+#hud-top {
+  height: 52px;
+  padding: 0 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--bg-panel);
+  border-bottom: 1px solid var(--border-glow);
+  box-shadow: 0 2px 18px rgba(0, 229, 255, 0.08);
+  z-index: 2;
+}
+
+.hud-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.status-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--accent-green);
+  box-shadow: 0 0 10px var(--accent-green);
+}
+
+.hud-brand h1 {
+  font-size: 1rem;
+  letter-spacing: 0.22em;
+  font-weight: 700;
+  color: var(--cyan);
+  text-shadow: 0 0 10px rgba(0, 229, 255, 0.45);
+}
+
+.hud-tag {
+  font-size: 0.72rem;
+  letter-spacing: 0.14em;
+  color: var(--text-muted);
+  border-left: 1px solid rgba(108, 138, 166, 0.35);
+  padding-left: 12px;
+}
+
+.hud-metrics {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+}
+
+.metric {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.metric-label {
+  font-size: 0.7rem;
+  letter-spacing: 0.12em;
+  color: var(--text-muted);
+}
+
+.metric-value {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--text-main);
+  font-variant-numeric: tabular-nums;
+}
+
+#viewport {
+  position: relative;
+  flex: 1;
+  width: 100%;
+  height: calc(100vh - 52px);
+  overflow: hidden;
+}
+
+#game-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
