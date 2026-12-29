@@ -59,6 +59,7 @@
       energyRegenRate: 6,
       pulsePhase: 0,
       damageFlash: 0,
+      shieldFlash: 0,
       destroyed: false,
       destructionTime: 0,
     },
@@ -118,6 +119,7 @@
         hp: 100,
         maxHp: 100,
         active: true,
+        destroyed: false,
         fireCooldown: 0,
       });
     }
@@ -249,6 +251,7 @@
     let remaining = amount;
 
     if (reactor.shield > 0) {
+      reactor.shieldFlash = 1.0;
       const absorbed = Math.min(reactor.shield, remaining);
       reactor.shield -= absorbed;
       remaining -= absorbed;
@@ -358,6 +361,9 @@
 
     if (state.reactor.damageFlash > 0) {
       state.reactor.damageFlash = Math.max(0, state.reactor.damageFlash - dt * 3.2);
+    }
+    if (state.reactor.shieldFlash > 0) {
+      state.reactor.shieldFlash = Math.max(0, state.reactor.shieldFlash - dt * 4.0);
     }
 
     if (state.reactor.destroyed) {
@@ -682,8 +688,11 @@
     // Shield arc indicator
     if (reactor.shield > 0) {
       const shieldFrac = reactor.shield / reactor.maxShield;
-      ctx.strokeStyle = "rgba(80, 200, 255, 0.8)";
-      ctx.lineWidth = 3;
+      ctx.strokeStyle =
+        reactor.shieldFlash > 0.1
+          ? `rgba(180, 245, 255, ${0.7 + reactor.shieldFlash * 0.3})`
+          : "rgba(80, 200, 255, 0.8)";
+      ctx.lineWidth = reactor.shieldFlash > 0.1 ? 5 : 3;
       ctx.beginPath();
       ctx.arc(
         reactor.x,
@@ -862,6 +871,32 @@
         enemies.splice(i, 1);
         continue;
       }
+
+      // Collision with defense nodes
+      let hitNode = false;
+      for (const node of nodes) {
+        if (node.destroyed) continue;
+        if (Math.hypot(e.x - node.x, e.y - node.y) <= e.radius + node.radius) {
+          node.hp = Math.max(0, node.hp - e.damage * 1.5);
+          spawnExplosion(e.x, e.y);
+          enemies.splice(i, 1);
+          hitNode = true;
+
+          if (node.hp <= 0) {
+            node.destroyed = true;
+            node.active = false;
+            disconnectNodeLinks(node.id);
+            spawnExplosion(node.x, node.y);
+            if (tutorialTextEl) {
+              tutorialTextEl.textContent = `ALERT: NODE 0${node.id} DESTROYED!`;
+            }
+          } else if (tutorialTextEl) {
+            tutorialTextEl.textContent = `WARNING: NODE 0${node.id} UNDER ATTACK (${Math.ceil(node.hp)}%)`;
+          }
+          break;
+        }
+      }
+      if (hitNode) continue;
 
       // Collision with central reactor
       if (dist <= reactor.baseRadius + e.radius) {
@@ -1309,12 +1344,14 @@
       }
 
       // Node body
-      ctx.fillStyle = node.active ? "#0b2238" : "#111824";
-      ctx.strokeStyle = isSelected
-        ? "#00e5ff"
-        : node.active
-          ? "rgba(0, 229, 255, 0.75)"
-          : "rgba(108, 138, 166, 0.5)";
+      ctx.fillStyle = node.destroyed ? "#1a0e14" : node.active ? "#0b2238" : "#111824";
+      ctx.strokeStyle = node.destroyed
+        ? "rgba(255, 71, 87, 0.45)"
+        : isSelected
+          ? "#00e5ff"
+          : node.active
+            ? "rgba(0, 229, 255, 0.75)"
+            : "rgba(108, 138, 166, 0.5)";
       ctx.lineWidth = isSelected ? 2.5 : 1.8;
       ctx.beginPath();
       ctx.arc(node.x, node.y, node.radius, 0, Math.PI * 2);
@@ -1502,6 +1539,7 @@
 
     let hitNode = null;
     for (const node of state.nodes) {
+      if (node.destroyed) continue;
       const dist = Math.hypot(clickX - node.x, clickY - node.y);
       if (dist <= node.radius + 8) {
         hitNode = node;
