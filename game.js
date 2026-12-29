@@ -11,6 +11,10 @@
   const hpEl = document.getElementById("reactor-hp");
   const shieldEl = document.getElementById("reactor-shield");
   const energyEl = document.getElementById("energy-val");
+  const waveEl = document.getElementById("wave-val");
+  const scoreEl = document.getElementById("score-val");
+  const enemyCountEl = document.getElementById("enemy-count-val");
+  const timerEl = document.getElementById("timer-val");
   const nodeStatusEl = document.getElementById("node-status");
   const gridCompletionEl = document.getElementById("grid-completion");
 
@@ -19,6 +23,8 @@
     height: 0,
     dpr: 1,
     time: 0,
+    score: 0,
+    wave: 1,
     lastFrameTime: 0,
     fpsAccumulator: 0,
     fpsFrames: 0,
@@ -141,6 +147,21 @@
     if (energyEl) {
       energyEl.textContent = String(Math.floor(reactor.energy));
     }
+    if (waveEl) {
+      waveEl.textContent = String(state.wave).padStart(2, "0");
+    }
+    if (scoreEl) {
+      scoreEl.textContent = String(state.score);
+    }
+    if (enemyCountEl) {
+      enemyCountEl.textContent = String(state.enemies.length);
+    }
+    if (timerEl) {
+      const totalSec = Math.floor(state.time);
+      const mins = String(Math.floor(totalSec / 60)).padStart(2, "0");
+      const secs = String(totalSec % 60).padStart(2, "0");
+      timerEl.textContent = `${mins}:${secs}`;
+    }
     if (nodeStatusEl) {
       const selected = state.nodes.find((n) => n.id === state.selectedNodeId);
       if (selected) {
@@ -232,6 +253,7 @@
 
       updateEnemies(dt);
       updateCombat(dt);
+      state.wave = 1 + Math.floor(state.time / 25);
     }
 
     updateHud();
@@ -649,6 +671,7 @@
 
       if (e.hp <= 0) {
         spawnExplosion(e.x, e.y);
+        state.score += 100;
         enemies.splice(i, 1);
         continue;
       }
@@ -774,6 +797,7 @@
 
         if (target.hp <= 0) {
           spawnExplosion(target.x, target.y);
+          state.score += 100;
           const idx = enemies.indexOf(target);
           if (idx >= 0) enemies.splice(idx, 1);
         }
