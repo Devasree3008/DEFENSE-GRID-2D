@@ -101,6 +101,16 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+.metric-value.warning {
+  color: #ffb020;
+  text-shadow: 0 0 8px rgba(255, 176, 32, 0.55);
+}
+
+.metric-value.critical {
+  color: #ff4757;
+  text-shadow: 0 0 10px rgba(255, 71, 87, 0.7);
+}
+
 #viewport {
   position: relative;
   flex: 1;

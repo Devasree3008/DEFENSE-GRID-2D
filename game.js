@@ -8,6 +8,9 @@
   const ctx = canvas.getContext("2d");
   const fpsEl = document.getElementById("fps-val");
   const resEl = document.getElementById("viewport-res");
+  const hpEl = document.getElementById("reactor-hp");
+  const shieldEl = document.getElementById("reactor-shield");
+  const energyEl = document.getElementById("energy-val");
 
   const state = {
     width: 0,
@@ -23,10 +26,20 @@
       baseRadius: 34,
       hp: 100,
       maxHp: 100,
+      shield: 100,
+      maxShield: 100,
+      energy: 250,
+      maxEnergy: 500,
+      shieldRegenRate: 4,
+      energyRegenRate: 6,
       pulsePhase: 0,
+      damageFlash: 0,
+      destroyed: false,
+      destructionTime: 0,
     },
     particles: [],
     ambientDust: [],
+    debris: [],
     radarAngle: 0,
     shockwaveRadius: 0,
   };
@@ -74,10 +87,94 @@
     }
   }
 
+  function updateHud() {
+    const { reactor } = state;
+    const hpPct = Math.max(0, Math.round((reactor.hp / reactor.maxHp) * 100));
+    const shieldPct = Math.max(0, Math.round((reactor.shield / reactor.maxShield) * 100));
+
+    if (hpEl) {
+      hpEl.textContent = `${hpPct}%`;
+      hpEl.classList.toggle("warning", hpPct <= 50 && hpPct > 25);
+      hpEl.classList.toggle("critical", hpPct <= 25);
+    }
+    if (shieldEl) {
+      shieldEl.textContent = `${shieldPct}%`;
+      shieldEl.classList.toggle("warning", shieldPct <= 35 && shieldPct > 0);
+      shieldEl.classList.toggle("critical", shieldPct === 0);
+    }
+    if (energyEl) {
+      energyEl.textContent = String(Math.floor(reactor.energy));
+    }
+  }
+
+  function damageReactor(amount) {
+    const { reactor } = state;
+    if (reactor.destroyed || amount <= 0) return;
+
+    reactor.damageFlash = 1.0;
+    let remaining = amount;
+
+    if (reactor.shield > 0) {
+      const absorbed = Math.min(reactor.shield, remaining);
+      reactor.shield -= absorbed;
+      remaining -= absorbed;
+    }
+
+    if (remaining > 0) {
+      reactor.hp = Math.max(0, reactor.hp - remaining);
+    }
+
+    if (reactor.hp <= 0 && !reactor.destroyed) {
+      reactor.destroyed = true;
+      reactor.destructionTime = 0;
+      state.debris = [];
+      for (let i = 0; i < 36; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 60 + Math.random() * 200;
+        state.debris.push({
+          x: reactor.x,
+          y: reactor.y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          size: 2 + Math.random() * 4,
+          life: 1.0,
+        });
+      }
+    }
+
+    updateHud();
+  }
+
   function update(dt) {
     state.time += dt;
     state.reactor.pulsePhase += dt * 2.4;
     state.radarAngle = (state.radarAngle + dt * 0.55) % (Math.PI * 2);
+
+    if (state.reactor.damageFlash > 0) {
+      state.reactor.damageFlash = Math.max(0, state.reactor.damageFlash - dt * 3.2);
+    }
+
+    if (state.reactor.destroyed) {
+      state.reactor.destructionTime += dt;
+      for (const d of state.debris) {
+        d.x += d.vx * dt;
+        d.y += d.vy * dt;
+        d.vx *= 0.98;
+        d.vy *= 0.98;
+        d.life = Math.max(0, d.life - dt * 0.45);
+      }
+    } else {
+      state.reactor.shield = Math.min(
+        state.reactor.maxShield,
+        state.reactor.shield + state.reactor.shieldRegenRate * dt
+      );
+      state.reactor.energy = Math.min(
+        state.reactor.maxEnergy,
+        state.reactor.energy + state.reactor.energyRegenRate * dt
+      );
+    }
+
+    updateHud();
 
     const maxR = Math.min(state.width, state.height) * 0.48;
     state.shockwaveRadius += dt * 95;
@@ -270,35 +367,118 @@
   }
 
   function drawCentralReactor() {
-    const { reactor, time } = state;
+    const { reactor, time, debris } = state;
+
+    if (reactor.destroyed) {
+      ctx.save();
+      const blastRadius = Math.min(180, reactor.destructionTime * 190);
+      const blastAlpha = Math.max(0, 0.85 - reactor.destructionTime * 0.55);
+      if (blastAlpha > 0) {
+        const blast = ctx.createRadialGradient(
+          reactor.x,
+          reactor.y,
+          4,
+          reactor.x,
+          reactor.y,
+          blastRadius
+        );
+        blast.addColorStop(0, `rgba(255, 240, 200, ${blastAlpha})`);
+        blast.addColorStop(0.4, `rgba(255, 90, 50, ${blastAlpha * 0.7})`);
+        blast.addColorStop(1, "rgba(255, 40, 20, 0)");
+        ctx.fillStyle = blast;
+        ctx.beginPath();
+        ctx.arc(reactor.x, reactor.y, blastRadius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      for (const d of debris) {
+        if (d.life <= 0) continue;
+        ctx.fillStyle = `rgba(255, 130, 60, ${d.life})`;
+        ctx.fillRect(d.x - d.size * 0.5, d.y - d.size * 0.5, d.size, d.size);
+      }
+
+      ctx.fillStyle = "rgba(255, 71, 87, 0.92)";
+      ctx.font = "bold 16px Segoe UI, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("REACTOR DESTROYED", reactor.x, reactor.y + 6);
+      ctx.restore();
+      return;
+    }
+
     const pulse = Math.sin(reactor.pulsePhase) * 0.5 + 0.5;
     const coreRadius = reactor.baseRadius + pulse * 4;
+    const hpRatio = reactor.hp / reactor.maxHp;
+    const isCritical = hpRatio <= 0.35;
+    const warningFlash = isCritical ? Math.sin(time * 10) * 0.5 + 0.5 : 0;
 
     ctx.save();
 
-    // Outer ambient glow
+    // Outer ambient glow (shifts toward red/amber on damage or critical HP)
     const glow = ctx.createRadialGradient(
       reactor.x,
       reactor.y,
       coreRadius * 0.2,
       reactor.x,
       reactor.y,
-      coreRadius * 2.6
+      coreRadius * 2.7
     );
-    glow.addColorStop(0, "rgba(0, 229, 255, 0.55)");
-    glow.addColorStop(0.5, "rgba(0, 170, 255, 0.16)");
-    glow.addColorStop(1, "rgba(0, 229, 255, 0)");
+    if (reactor.damageFlash > 0.1 || isCritical) {
+      glow.addColorStop(0, `rgba(255, 90, 70, ${0.45 + warningFlash * 0.25})`);
+      glow.addColorStop(0.5, "rgba(255, 70, 50, 0.18)");
+      glow.addColorStop(1, "rgba(255, 40, 20, 0)");
+    } else {
+      glow.addColorStop(0, "rgba(0, 229, 255, 0.55)");
+      glow.addColorStop(0.5, "rgba(0, 170, 255, 0.16)");
+      glow.addColorStop(1, "rgba(0, 229, 255, 0)");
+    }
 
     ctx.fillStyle = glow;
     ctx.beginPath();
-    ctx.arc(reactor.x, reactor.y, coreRadius * 2.6, 0, Math.PI * 2);
+    ctx.arc(reactor.x, reactor.y, coreRadius * 2.7, 0, Math.PI * 2);
     ctx.fill();
+
+    // Hexagonal containment housing
+    ctx.save();
+    ctx.translate(reactor.x, reactor.y);
+    ctx.rotate(time * 0.15);
+    ctx.strokeStyle = isCritical
+      ? `rgba(255, 71, 87, ${0.55 + warningFlash * 0.4})`
+      : "rgba(0, 229, 255, 0.45)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    const hexR = reactor.baseRadius + 20;
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      const hx = Math.cos(a) * hexR;
+      const hy = Math.sin(a) * hexR;
+      if (i === 0) ctx.moveTo(hx, hy);
+      else ctx.lineTo(hx, hy);
+    }
+    ctx.closePath();
+    ctx.stroke();
+    ctx.restore();
+
+    // Shield arc indicator
+    if (reactor.shield > 0) {
+      const shieldFrac = reactor.shield / reactor.maxShield;
+      ctx.strokeStyle = "rgba(80, 200, 255, 0.8)";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(
+        reactor.x,
+        reactor.y,
+        reactor.baseRadius + 26,
+        -Math.PI * 0.5,
+        -Math.PI * 0.5 + Math.PI * 2 * shieldFrac
+      );
+      ctx.stroke();
+    }
 
     // Rotating outer containment ring
     ctx.save();
     ctx.translate(reactor.x, reactor.y);
     ctx.rotate(time * 0.5);
-    ctx.strokeStyle = "rgba(0, 229, 255, 0.7)";
+    ctx.strokeStyle = isCritical ? "rgba(255, 95, 95, 0.85)" : "rgba(0, 229, 255, 0.7)";
     ctx.lineWidth = 2.5;
     for (let i = 0; i < 4; i++) {
       const start = i * (Math.PI * 0.5) + 0.18;
@@ -309,16 +489,19 @@
     }
     ctx.restore();
 
-    // Counter-rotating inner ring
+    // Counter-rotating turbine blades
     ctx.save();
     ctx.translate(reactor.x, reactor.y);
-    ctx.rotate(-time * 0.9);
-    ctx.strokeStyle = "rgba(44, 245, 156, 0.85)";
+    ctx.rotate(-time * 1.1);
+    ctx.strokeStyle = isCritical ? "rgba(255, 176, 32, 0.85)" : "rgba(44, 245, 156, 0.85)";
     ctx.lineWidth = 2;
-    ctx.setLineDash([10, 8]);
-    ctx.beginPath();
-    ctx.arc(0, 0, reactor.baseRadius + 5, 0, Math.PI * 2);
-    ctx.stroke();
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * (reactor.baseRadius * 0.55), Math.sin(a) * (reactor.baseRadius * 0.55));
+      ctx.lineTo(Math.cos(a) * (reactor.baseRadius + 6), Math.sin(a) * (reactor.baseRadius + 6));
+      ctx.stroke();
+    }
     ctx.restore();
 
     // Reactor core sphere
@@ -331,9 +514,9 @@
       coreRadius
     );
     coreGrad.addColorStop(0, "#ffffff");
-    coreGrad.addColorStop(0.35, "#74f7ff");
-    coreGrad.addColorStop(0.8, "#0099cc");
-    coreGrad.addColorStop(1, "#003d5c");
+    coreGrad.addColorStop(0.35, isCritical ? "#ff8a80" : "#74f7ff");
+    coreGrad.addColorStop(0.8, isCritical ? "#d50000" : "#0099cc");
+    coreGrad.addColorStop(1, isCritical ? "#4a0000" : "#003d5c");
 
     ctx.fillStyle = coreGrad;
     ctx.beginPath();
@@ -381,7 +564,14 @@
   function init() {
     resizeCanvas();
     initParticles();
+    updateHud();
     window.addEventListener("resize", resizeCanvas);
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "k" || e.key === "K") {
+        damageReactor(25);
+      }
+    });
+    window.defenseGrid = { state, damageReactor };
     requestAnimationFrame(gameLoop);
   }
 
