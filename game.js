@@ -70,6 +70,10 @@
     explosions: [],
     enemySpawnTimer: 1.5,
     selectedNodeId: null,
+    hoveredNodeId: null,
+    hoveredSwitchId: null,
+    mouseX: 0,
+    mouseY: 0,
     radarAngle: 0,
     shockwaveRadius: 0,
   };
@@ -1300,6 +1304,7 @@
     drawEnemies();
     drawCombatEffects();
     drawCentralReactor();
+    drawTooltip();
   }
 
   function gameLoop(timestamp) {
@@ -1326,6 +1331,105 @@
     update(dt);
     render();
     requestAnimationFrame(gameLoop);
+  }
+
+  function disconnectNodeLinks(nodeId) {
+    let removed = 0;
+    for (let i = state.connections.length - 1; i >= 0; i--) {
+      const c = state.connections[i];
+      if (c.a === nodeId || c.b === nodeId) {
+        state.connections.splice(i, 1);
+        removed += 1;
+      }
+    }
+    if (removed > 0) {
+      state.reactor.energy = Math.min(
+        state.reactor.maxEnergy,
+        state.reactor.energy + removed * CONNECTION_COST * 0.5
+      );
+    }
+  }
+
+  function drawTooltip() {
+    const { hoveredNodeId, hoveredSwitchId, nodes, envSwitches, mouseX, mouseY, width } = state;
+    let text = null;
+
+    if (hoveredNodeId !== null) {
+      const node = nodes.find((n) => n.id === hoveredNodeId);
+      if (node) {
+        const status = node.active ? "ACTIVE" : "STANDBY";
+        text = `NODE 0${node.id} [${status}] | Click: Link | E: Switch | Right-Click: Unlink`;
+      }
+    } else if (hoveredSwitchId !== null) {
+      const sw = envSwitches.find((s) => s.id === hoveredSwitchId);
+      if (sw) {
+        const swState = sw.active
+          ? `ACTIVE (${sw.timer.toFixed(1)}s)`
+          : sw.cooldown > 0
+            ? `COOLDOWN (${sw.cooldown.toFixed(1)}s)`
+            : "READY - Click to Activate";
+        text = `${sw.label}: ${swState}`;
+      }
+    }
+
+    if (!text) return;
+
+    ctx.save();
+    ctx.font = "11px Consolas, monospace";
+    const padX = 8;
+    const boxW = ctx.measureText(text).width + padX * 2;
+    const boxH = 22;
+    const tx = Math.min(mouseX + 12, width - boxW - 10);
+    const ty = Math.max(10, mouseY - 28);
+
+    ctx.fillStyle = "rgba(8, 18, 34, 0.92)";
+    ctx.strokeStyle = "rgba(0, 229, 255, 0.65)";
+    ctx.lineWidth = 1;
+    ctx.fillRect(tx, ty, boxW, boxH);
+    ctx.strokeRect(tx, ty, boxW, boxH);
+
+    ctx.fillStyle = "#e4f4ff";
+    ctx.textAlign = "left";
+    ctx.fillText(text, tx + padX, ty + 14);
+    ctx.restore();
+  }
+
+  function handleMouseMove(event) {
+    const rect = canvas.getBoundingClientRect();
+    state.mouseX = event.clientX - rect.left;
+    state.mouseY = event.clientY - rect.top;
+
+    state.hoveredNodeId = null;
+    state.hoveredSwitchId = null;
+
+    for (const node of state.nodes) {
+      if (Math.hypot(state.mouseX - node.x, state.mouseY - node.y) <= node.radius + 8) {
+        state.hoveredNodeId = node.id;
+        return;
+      }
+    }
+
+    for (const sw of state.envSwitches) {
+      if (Math.hypot(state.mouseX - sw.x, state.mouseY - sw.y) <= sw.radius + 8) {
+        state.hoveredSwitchId = sw.id;
+        return;
+      }
+    }
+  }
+
+  function handleContextMenu(event) {
+    event.preventDefault();
+    const rect = canvas.getBoundingClientRect();
+    const cx = event.clientX - rect.left;
+    const cy = event.clientY - rect.top;
+
+    for (const node of state.nodes) {
+      if (Math.hypot(cx - node.x, cy - node.y) <= node.radius + 8) {
+        disconnectNodeLinks(node.id);
+        updateHud();
+        return;
+      }
+    }
   }
 
   function handleCanvasClick(event) {
@@ -1375,6 +1479,8 @@
     updateHud();
     window.addEventListener("resize", resizeCanvas);
     canvas.addEventListener("click", handleCanvasClick);
+    canvas.addEventListener("mousemove", handleMouseMove);
+    canvas.addEventListener("contextmenu", handleContextMenu);
     if (restartBtn) {
       restartBtn.addEventListener("click", resetGame);
     }
@@ -1384,12 +1490,26 @@
     window.addEventListener("keydown", (e) => {
       if (e.key === "k" || e.key === "K") {
         damageReactor(25);
+      } else if (e.key === "Escape") {
+        state.selectedNodeId = null;
+        updateHud();
       } else if ((e.key === "e" || e.key === "E") && state.selectedNodeId !== null) {
         const node = state.nodes.find((n) => n.id === state.selectedNodeId);
         if (node) {
           node.active = !node.active;
           updateHud();
         }
+      } else if ((e.key === "x" || e.key === "X") && state.selectedNodeId !== null) {
+        disconnectNodeLinks(state.selectedNodeId);
+        updateHud();
+      } else if (e.key === "1" || e.key === "2") {
+        const sw = state.envSwitches.find((s) => s.id === Number(e.key));
+        if (sw && !sw.active && sw.cooldown <= 0) {
+          sw.active = true;
+          sw.timer = 8.0;
+        }
+      } else if ((e.key === "r" || e.key === "R") && (state.victory || state.reactor.destroyed)) {
+        resetGame();
       }
     });
     window.defenseGrid = { state, damageReactor, startLevel };
