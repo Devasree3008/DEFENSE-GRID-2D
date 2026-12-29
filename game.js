@@ -37,6 +37,8 @@
   const menuAudioBtn = document.getElementById("menu-audio-btn");
   const selectLvl1Btn = document.getElementById("select-lvl-1");
   const selectLvl2Btn = document.getElementById("select-lvl-2");
+  const resetProgressBtn = document.getElementById("reset-progress-btn");
+  const menuHighScoreEl = document.getElementById("menu-high-score");
   const diffEasyBtn = document.getElementById("diff-easy");
   const diffMediumBtn = document.getElementById("diff-medium");
   const diffHardBtn = document.getElementById("diff-hard");
@@ -45,6 +47,48 @@
   const mainMenuBtn = document.getElementById("main-menu-btn");
 
   const CONNECTION_COST = 40;
+  const SAVE_KEY = "defenseGrid_save_v1";
+
+  function loadProgress() {
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        return {
+          highScore: Number(parsed.highScore) || 0,
+          completedLevels: Array.isArray(parsed.completedLevels) ? parsed.completedLevels : [],
+        };
+      }
+    } catch {
+      // Ignore storage errors
+    }
+    return { highScore: 0, completedLevels: [] };
+  }
+
+  function saveProgress(progress) {
+    try {
+      localStorage.setItem(SAVE_KEY, JSON.stringify(progress));
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
+  function updateMenuProgressUI() {
+    const progress = loadProgress();
+    if (menuHighScoreEl) {
+      menuHighScoreEl.textContent = String(progress.highScore);
+    }
+    if (selectLvl1Btn) {
+      selectLvl1Btn.textContent = progress.completedLevels.includes(1)
+        ? "SECTOR 01 ✓"
+        : "SECTOR 01";
+    }
+    if (selectLvl2Btn) {
+      selectLvl2Btn.textContent = progress.completedLevels.includes(2)
+        ? "SECTOR 02 ✓"
+        : "SECTOR 02";
+    }
+  }
 
   // Web Audio API Sound System
   const audio = {
@@ -404,6 +448,16 @@
   }
 
   function showEndScreen(isVictory) {
+    const progress = loadProgress();
+    if (state.score > progress.highScore) {
+      progress.highScore = state.score;
+    }
+    if (isVictory && !progress.completedLevels.includes(state.level)) {
+      progress.completedLevels.push(state.level);
+    }
+    saveProgress(progress);
+    updateMenuProgressUI();
+
     if (!endOverlayEl) return;
     const card = endOverlayEl.querySelector(".end-card");
     if (card) {
@@ -1818,6 +1872,13 @@
     if (mainMenuBtn) {
       mainMenuBtn.addEventListener("click", openMainMenu);
     }
+    if (resetProgressBtn) {
+      resetProgressBtn.addEventListener("click", () => {
+        saveProgress({ highScore: 0, completedLevels: [] });
+        updateMenuProgressUI();
+      });
+    }
+    updateMenuProgressUI();
     window.addEventListener("keydown", (e) => {
       if (e.key === "k" || e.key === "K") {
         damageReactor(25);

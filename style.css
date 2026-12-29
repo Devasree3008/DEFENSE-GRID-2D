@@ -435,6 +435,19 @@ body {
   border-color: var(--cyan);
 }
 
+.menu-actions .danger-btn {
+  color: #ff6b81;
+  border-color: rgba(255, 71, 87, 0.45);
+  background: rgba(255, 71, 87, 0.08);
+}
+
+.menu-highscore {
+  margin-top: 14px;
+  font-size: 0.78rem;
+  letter-spacing: 0.14em;
+  color: var(--cyan-dim);
+}
+
 #instructions-panel {
   margin-top: 16px;
   text-align: left;
