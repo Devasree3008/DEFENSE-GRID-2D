@@ -42,6 +42,7 @@
     ambientDust: [],
     debris: [],
     nodes: [],
+    connections: [],
     selectedNodeId: null,
     radarAngle: 0,
     shockwaveRadius: 0,
@@ -138,9 +139,12 @@
       const selected = state.nodes.find((n) => n.id === state.selectedNodeId);
       if (selected) {
         const statusText = selected.active ? "ACTIVE" : "STANDBY";
-        nodeStatusEl.textContent = `NODE 0${selected.id}: ${selected.hp}% [${statusText}]`;
+        const linkCount = state.connections.filter(
+          (c) => c.a === selected.id || c.b === selected.id
+        ).length;
+        nodeStatusEl.textContent = `NODE 0${selected.id}: ${selected.hp}% [${statusText}] | LINKS: ${linkCount}`;
       } else {
-        nodeStatusEl.textContent = "NODE: NONE";
+        nodeStatusEl.textContent = `NODE: NONE | LINKS: ${state.connections.length}`;
       }
     }
   }
@@ -564,6 +568,61 @@
     ctx.restore();
   }
 
+  function toggleNodeConnection(id1, id2) {
+    if (id1 === id2) return;
+    const a = Math.min(id1, id2);
+    const b = Math.max(id1, id2);
+    const existingIndex = state.connections.findIndex((c) => c.a === a && c.b === b);
+
+    if (existingIndex >= 0) {
+      state.connections.splice(existingIndex, 1);
+    } else {
+      state.connections.push({ a, b });
+    }
+  }
+
+  function drawNodeConnections() {
+    const { connections, nodes, time } = state;
+    if (connections.length === 0) return;
+
+    ctx.save();
+    for (let i = 0; i < connections.length; i++) {
+      const conn = connections[i];
+      const nodeA = nodes.find((n) => n.id === conn.a);
+      const nodeB = nodes.find((n) => n.id === conn.b);
+      if (!nodeA || !nodeB) continue;
+
+      // Outer energy beam glow
+      ctx.strokeStyle = "rgba(0, 229, 255, 0.28)";
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.moveTo(nodeA.x, nodeA.y);
+      ctx.lineTo(nodeB.x, nodeB.y);
+      ctx.stroke();
+
+      // Core energy beam
+      ctx.strokeStyle = "rgba(116, 247, 255, 0.9)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(nodeA.x, nodeA.y);
+      ctx.lineTo(nodeB.x, nodeB.y);
+      ctx.stroke();
+
+      // Animated energy pulses traveling along the beam
+      const t1 = (time * 0.8 + i * 0.2) % 1;
+      const t2 = (t1 + 0.5) % 1;
+      for (const t of [t1, t2]) {
+        const px = nodeA.x + (nodeB.x - nodeA.x) * t;
+        const py = nodeA.y + (nodeB.y - nodeA.y) * t;
+        ctx.fillStyle = "#2cf59c";
+        ctx.beginPath();
+        ctx.arc(px, py, 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
   function drawDefenseNodes() {
     const { nodes, selectedNodeId, reactor, time } = state;
 
@@ -657,6 +716,7 @@
     drawEnvironmentalEffects();
     drawSectorRingsAndConduits();
     drawParticles();
+    drawNodeConnections();
     drawDefenseNodes();
     drawCentralReactor();
   }
@@ -701,7 +761,17 @@
       }
     }
 
-    state.selectedNodeId = hitNode ? hitNode.id : null;
+    if (!hitNode) {
+      state.selectedNodeId = null;
+    } else if (state.selectedNodeId === null) {
+      state.selectedNodeId = hitNode.id;
+    } else if (state.selectedNodeId === hitNode.id) {
+      state.selectedNodeId = null;
+    } else {
+      toggleNodeConnection(state.selectedNodeId, hitNode.id);
+      state.selectedNodeId = null;
+    }
+
     updateHud();
   }
 
