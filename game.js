@@ -36,6 +36,9 @@
     time: 0,
     score: 0,
     wave: 1,
+    waveState: "ACTIVE",
+    waveEnemiesToSpawn: 6,
+    waveIntermissionTimer: 0,
     level: 1,
     survivalTarget: 60,
     victory: false,
@@ -321,6 +324,9 @@
     state.time = 0;
     state.score = 0;
     state.wave = 1;
+    state.waveState = "ACTIVE";
+    state.waveEnemiesToSpawn = 6;
+    state.waveIntermissionTimer = 0;
     state.victory = false;
     state.enemies = [];
     state.beams = [];
@@ -376,7 +382,6 @@
       updateEnemies(dt);
       updateCombat(dt);
       updateEnvSwitches(dt);
-      state.wave = 1 + Math.floor(state.time / 25);
 
       if (state.time >= state.survivalTarget) {
         state.victory = true;
@@ -742,23 +747,42 @@
     ctx.restore();
   }
 
-  function spawnEnemy() {
-    const { width, height, reactor, level } = state;
+  function spawnEnemy(isBoss = false) {
+    const { width, height, reactor, level, wave } = state;
     const angle = Math.random() * Math.PI * 2;
     const spawnDist = Math.hypot(width, height) * 0.52;
     const x = reactor.x + Math.cos(angle) * spawnDist;
     const y = reactor.y + Math.sin(angle) * spawnDist;
     const isHard = level === 2;
+    const speedScale = (wave - 1) * 5;
+    const hpScale = (wave - 1) * 8;
+
+    if (isBoss) {
+      state.enemies.push({
+        x,
+        y,
+        radius: 20,
+        speed: 26 + wave * 1.5,
+        hp: 180 + hpScale * 2,
+        maxHp: 180 + hpScale * 2,
+        damage: 28,
+        phase: 0,
+        isBoss: true,
+        specialCooldown: 3.5,
+      });
+      return;
+    }
 
     state.enemies.push({
       x,
       y,
       radius: 10,
-      speed: isHard ? 55 + Math.random() * 23 : 38 + Math.random() * 14,
-      hp: isHard ? 50 : 30,
-      maxHp: isHard ? 50 : 30,
+      speed: (isHard ? 55 + Math.random() * 23 : 38 + Math.random() * 14) + speedScale,
+      hp: (isHard ? 50 : 30) + hpScale,
+      maxHp: (isHard ? 50 : 30) + hpScale,
       damage: isHard ? 16 : 10,
       phase: Math.random() * Math.PI * 2,
+      isBoss: false,
     });
   }
 
@@ -774,15 +798,43 @@
   function updateEnemies(dt) {
     const { reactor, enemies, connections, nodes } = state;
 
-    state.enemySpawnTimer -= dt;
-    if (state.enemySpawnTimer <= 0) {
-      spawnEnemy();
-      state.enemySpawnTimer = state.level === 2 ? 1.8 : 3.0;
+    if (state.waveState === "INTERMISSION") {
+      state.waveIntermissionTimer -= dt;
+      if (state.waveIntermissionTimer <= 0) {
+        state.wave += 1;
+        state.waveState = "ACTIVE";
+        state.waveEnemiesToSpawn = 4 + state.wave * 2;
+        if (state.wave % 3 === 0) {
+          spawnEnemy(true);
+        }
+      }
+    } else {
+      state.enemySpawnTimer -= dt;
+      if (state.enemySpawnTimer <= 0 && state.waveEnemiesToSpawn > 0) {
+        spawnEnemy(false);
+        state.waveEnemiesToSpawn -= 1;
+        const baseInterval = state.level === 2 ? 1.8 : 2.8;
+        state.enemySpawnTimer = Math.max(0.75, baseInterval - (state.wave - 1) * 0.15);
+      }
+
+      if (state.waveEnemiesToSpawn <= 0 && enemies.length === 0) {
+        state.waveState = "INTERMISSION";
+        state.waveIntermissionTimer = 3.0;
+      }
     }
 
     for (let i = enemies.length - 1; i >= 0; i--) {
       const e = enemies[i];
       e.phase += dt * 8;
+
+      if (e.isBoss) {
+        e.specialCooldown -= dt;
+        if (e.specialCooldown <= 0) {
+          e.specialCooldown = 3.5;
+          damageReactor(6);
+          spawnExplosion(e.x, e.y);
+        }
+      }
 
       const dx = reactor.x - e.x;
       const dy = reactor.y - e.y;
@@ -838,10 +890,10 @@
       ctx.arc(-e.radius * 0.9, 0, 3.5 + pulse * 1.5, 0, Math.PI * 2);
       ctx.fill();
 
-      // Enemy hull (sleek diamond/chevron)
-      ctx.fillStyle = "#ff4757";
-      ctx.strokeStyle = "#ffb8b8";
-      ctx.lineWidth = 1.4;
+      // Enemy hull (sleek diamond/chevron, or armored boss)
+      ctx.fillStyle = e.isBoss ? "#ff2e63" : "#ff4757";
+      ctx.strokeStyle = e.isBoss ? "#ffd166" : "#ffb8b8";
+      ctx.lineWidth = e.isBoss ? 2.4 : 1.4;
       ctx.beginPath();
       ctx.moveTo(e.radius + 2, 0);
       ctx.lineTo(-e.radius * 0.7, -e.radius * 0.75);
