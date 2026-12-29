@@ -11,6 +11,7 @@
   const hpEl = document.getElementById("reactor-hp");
   const shieldEl = document.getElementById("reactor-shield");
   const energyEl = document.getElementById("energy-val");
+  const nodeStatusEl = document.getElementById("node-status");
 
   const state = {
     width: 0,
@@ -40,6 +41,8 @@
     particles: [],
     ambientDust: [],
     debris: [],
+    nodes: [],
+    selectedNodeId: null,
     radarAngle: 0,
     shockwaveRadius: 0,
   };
@@ -69,6 +72,31 @@
     }
   }
 
+  function initDefenseNodes(count = 6) {
+    state.nodes = [];
+    for (let i = 0; i < count; i++) {
+      state.nodes.push({
+        id: i + 1,
+        angle: (i / count) * Math.PI * 2 - Math.PI * 0.5,
+        x: 0,
+        y: 0,
+        radius: 16,
+        hp: 100,
+        maxHp: 100,
+        active: true,
+      });
+    }
+    positionDefenseNodes();
+  }
+
+  function positionDefenseNodes() {
+    const orbitRadius = Math.max(95, Math.min(state.width, state.height) * 0.22);
+    for (const node of state.nodes) {
+      node.x = state.reactor.x + Math.cos(node.angle) * orbitRadius;
+      node.y = state.reactor.y + Math.sin(node.angle) * orbitRadius;
+    }
+  }
+
   function resizeCanvas() {
     const rect = canvas.parentElement.getBoundingClientRect();
     state.dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -81,6 +109,7 @@
 
     state.reactor.x = state.width * 0.5;
     state.reactor.y = state.height * 0.5;
+    positionDefenseNodes();
 
     if (resEl) {
       resEl.textContent = `RES: ${state.width}x${state.height}`;
@@ -104,6 +133,15 @@
     }
     if (energyEl) {
       energyEl.textContent = String(Math.floor(reactor.energy));
+    }
+    if (nodeStatusEl) {
+      const selected = state.nodes.find((n) => n.id === state.selectedNodeId);
+      if (selected) {
+        const statusText = selected.active ? "ACTIVE" : "STANDBY";
+        nodeStatusEl.textContent = `NODE 0${selected.id}: ${selected.hp}% [${statusText}]`;
+      } else {
+        nodeStatusEl.textContent = "NODE: NONE";
+      }
     }
   }
 
@@ -526,12 +564,100 @@
     ctx.restore();
   }
 
+  function drawDefenseNodes() {
+    const { nodes, selectedNodeId, reactor, time } = state;
+
+    ctx.save();
+    for (const node of nodes) {
+      const isSelected = node.id === selectedNodeId;
+      const hpFrac = Math.max(0, node.hp / node.maxHp);
+
+      // Energy link to central reactor
+      ctx.strokeStyle = isSelected
+        ? "rgba(0, 229, 255, 0.6)"
+        : node.active
+          ? "rgba(0, 229, 255, 0.22)"
+          : "rgba(108, 138, 166, 0.16)";
+      ctx.lineWidth = isSelected ? 2 : 1.2;
+      ctx.beginPath();
+      ctx.moveTo(reactor.x, reactor.y);
+      ctx.lineTo(node.x, node.y);
+      ctx.stroke();
+
+      // Glowing selection effect
+      if (isSelected) {
+        const pulse = Math.sin(time * 5) * 0.5 + 0.5;
+        const haloR = node.radius + 10 + pulse * 4;
+        const halo = ctx.createRadialGradient(
+          node.x,
+          node.y,
+          node.radius * 0.4,
+          node.x,
+          node.y,
+          haloR * 1.4
+        );
+        halo.addColorStop(0, "rgba(0, 229, 255, 0.45)");
+        halo.addColorStop(1, "rgba(0, 229, 255, 0)");
+        ctx.fillStyle = halo;
+        ctx.beginPath();
+        ctx.arc(node.x, node.y, haloR * 1.4, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Rotating selection reticle
+        ctx.save();
+        ctx.translate(node.x, node.y);
+        ctx.rotate(time * 1.4);
+        ctx.strokeStyle = "rgba(0, 229, 255, 0.9)";
+        ctx.lineWidth = 1.8;
+        ctx.setLineDash([6, 6]);
+        ctx.beginPath();
+        ctx.arc(0, 0, node.radius + 8, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Node body
+      ctx.fillStyle = node.active ? "#0b2238" : "#111824";
+      ctx.strokeStyle = isSelected
+        ? "#00e5ff"
+        : node.active
+          ? "rgba(0, 229, 255, 0.75)"
+          : "rgba(108, 138, 166, 0.5)";
+      ctx.lineWidth = isSelected ? 2.5 : 1.8;
+      ctx.beginPath();
+      ctx.arc(node.x, node.y, node.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Activation core dot
+      ctx.fillStyle = node.active ? "#2cf59c" : "#6c8aa6";
+      ctx.beginPath();
+      ctx.arc(node.x, node.y, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Node health arc
+      ctx.strokeStyle = hpFrac > 0.4 ? "rgba(44, 245, 156, 0.85)" : "rgba(255, 71, 87, 0.9)";
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.arc(
+        node.x,
+        node.y,
+        node.radius + 4,
+        -Math.PI * 0.5,
+        -Math.PI * 0.5 + Math.PI * 2 * hpFrac
+      );
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   function render() {
     drawBackground();
     drawTacticalGrid();
     drawEnvironmentalEffects();
     drawSectorRingsAndConduits();
     drawParticles();
+    drawDefenseNodes();
     drawCentralReactor();
   }
 
@@ -561,11 +687,31 @@
     requestAnimationFrame(gameLoop);
   }
 
+  function handleCanvasClick(event) {
+    const rect = canvas.getBoundingClientRect();
+    const clickX = event.clientX - rect.left;
+    const clickY = event.clientY - rect.top;
+
+    let hitNode = null;
+    for (const node of state.nodes) {
+      const dist = Math.hypot(clickX - node.x, clickY - node.y);
+      if (dist <= node.radius + 8) {
+        hitNode = node;
+        break;
+      }
+    }
+
+    state.selectedNodeId = hitNode ? hitNode.id : null;
+    updateHud();
+  }
+
   function init() {
     resizeCanvas();
     initParticles();
+    initDefenseNodes();
     updateHud();
     window.addEventListener("resize", resizeCanvas);
+    canvas.addEventListener("click", handleCanvasClick);
     window.addEventListener("keydown", (e) => {
       if (e.key === "k" || e.key === "K") {
         damageReactor(25);
