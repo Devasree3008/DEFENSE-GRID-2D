@@ -36,6 +36,9 @@
   const menuAudioBtn = document.getElementById("menu-audio-btn");
   const selectLvl1Btn = document.getElementById("select-lvl-1");
   const selectLvl2Btn = document.getElementById("select-lvl-2");
+  const diffEasyBtn = document.getElementById("diff-easy");
+  const diffMediumBtn = document.getElementById("diff-medium");
+  const diffHardBtn = document.getElementById("diff-hard");
   const resumeBtn = document.getElementById("resume-btn");
   const pauseRestartBtn = document.getElementById("pause-restart-btn");
   const mainMenuBtn = document.getElementById("main-menu-btn");
@@ -156,6 +159,7 @@
     paused: true,
     menuOpen: true,
     selectedMenuLevel: 1,
+    difficulty: "medium",
     lastFrameTime: 0,
     fpsAccumulator: 0,
     fpsFrames: 0,
@@ -428,12 +432,26 @@
     endOverlayEl.classList.remove("hidden");
   }
 
+  function applyDifficultySettings() {
+    if (state.difficulty === "easy") {
+      state.reactor.energyRegenRate = 8;
+      state.reactor.shieldRegenRate = 6;
+    } else if (state.difficulty === "hard") {
+      state.reactor.energyRegenRate = 4;
+      state.reactor.shieldRegenRate = 2.5;
+    } else {
+      state.reactor.energyRegenRate = 6;
+      state.reactor.shieldRegenRate = 4;
+    }
+  }
+
   function startLevel(levelNum) {
     state.level = levelNum;
     state.survivalTarget = levelNum === 2 ? 75 : 60;
     if (hudSectorEl) {
-      hudSectorEl.textContent = `SECTOR 0${levelNum} // ONLINE`;
+      hudSectorEl.textContent = `SECTOR 0${levelNum} // ${state.difficulty.toUpperCase()}`;
     }
+    applyDifficultySettings();
     initDefenseNodes(levelNum === 2 ? 8 : 6);
     resetGame();
   }
@@ -878,7 +896,8 @@
     const spawnDist = Math.hypot(width, height) * 0.52;
     const x = reactor.x + Math.cos(angle) * spawnDist;
     const y = reactor.y + Math.sin(angle) * spawnDist;
-    const isHard = level === 2;
+    const isHard = level === 2 || state.difficulty === "hard";
+    const diffMult = state.difficulty === "easy" ? 0.75 : state.difficulty === "hard" ? 1.3 : 1.0;
     const speedScale = (wave - 1) * 5;
     const hpScale = (wave - 1) * 8;
 
@@ -887,10 +906,10 @@
         x,
         y,
         radius: 20,
-        speed: 26 + wave * 1.5,
-        hp: 180 + hpScale * 2,
-        maxHp: 180 + hpScale * 2,
-        damage: 28,
+        speed: (26 + wave * 1.5) * diffMult,
+        hp: Math.round((180 + hpScale * 2) * diffMult),
+        maxHp: Math.round((180 + hpScale * 2) * diffMult),
+        damage: Math.round(28 * diffMult),
         phase: 0,
         isBoss: true,
         specialCooldown: 3.5,
@@ -902,10 +921,10 @@
       x,
       y,
       radius: 10,
-      speed: (isHard ? 55 + Math.random() * 23 : 38 + Math.random() * 14) + speedScale,
-      hp: (isHard ? 50 : 30) + hpScale,
-      maxHp: (isHard ? 50 : 30) + hpScale,
-      damage: isHard ? 16 : 10,
+      speed: ((isHard ? 55 + Math.random() * 23 : 38 + Math.random() * 14) + speedScale) * diffMult,
+      hp: Math.round(((isHard ? 50 : 30) + hpScale) * diffMult),
+      maxHp: Math.round(((isHard ? 50 : 30) + hpScale) * diffMult),
+      damage: Math.round((isHard ? 16 : 10) * diffMult),
       phase: Math.random() * Math.PI * 2,
       isBoss: false,
     });
@@ -1764,6 +1783,21 @@
         selectLvl2Btn.classList.add("active");
         selectLvl1Btn.classList.remove("active");
       });
+    }
+    const diffBtns = [
+      { btn: diffEasyBtn, mode: "easy" },
+      { btn: diffMediumBtn, mode: "medium" },
+      { btn: diffHardBtn, mode: "hard" },
+    ];
+    for (const item of diffBtns) {
+      if (item.btn) {
+        item.btn.addEventListener("click", () => {
+          state.difficulty = item.mode;
+          for (const other of diffBtns) {
+            if (other.btn) other.btn.classList.toggle("active", other.mode === item.mode);
+          }
+        });
+      }
     }
     if (resumeBtn) {
       resumeBtn.addEventListener("click", togglePause);
