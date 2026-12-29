@@ -17,6 +17,13 @@
   const timerEl = document.getElementById("timer-val");
   const nodeStatusEl = document.getElementById("node-status");
   const gridCompletionEl = document.getElementById("grid-completion");
+  const tutorialTextEl = document.getElementById("tutorial-text");
+  const endOverlayEl = document.getElementById("end-overlay");
+  const endTitleEl = document.getElementById("end-title");
+  const endSubtitleEl = document.getElementById("end-subtitle");
+  const endScoreEl = document.getElementById("end-score");
+  const endHpEl = document.getElementById("end-hp");
+  const restartBtn = document.getElementById("restart-btn");
 
   const state = {
     width: 0,
@@ -25,6 +32,8 @@
     time: 0,
     score: 0,
     wave: 1,
+    survivalTarget: 60,
+    victory: false,
     lastFrameTime: 0,
     fpsAccumulator: 0,
     fpsFrames: 0,
@@ -183,6 +192,17 @@
           ? `GRID: ${protectedCount}/${total} (100% SEALED)`
           : `GRID: ${protectedCount}/${total} (${pct}%)`;
     }
+    if (tutorialTextEl) {
+      if (state.connections.length === 0) {
+        tutorialTextEl.textContent =
+          state.selectedNodeId === null
+            ? "Click any defense node to select it."
+            : "Click another node to connect an energy beam.";
+      } else {
+        const remaining = Math.max(0, Math.ceil(state.survivalTarget - state.time));
+        tutorialTextEl.textContent = `Connect nodes to seal the grid. Survive ${remaining}s to win!`;
+      }
+    }
   }
 
   function damageReactor(amount) {
@@ -205,6 +225,7 @@
     if (reactor.hp <= 0 && !reactor.destroyed) {
       reactor.destroyed = true;
       reactor.destructionTime = 0;
+      showEndScreen(false);
       state.debris = [];
       for (let i = 0; i < 36; i++) {
         const angle = Math.random() * Math.PI * 2;
@@ -223,7 +244,60 @@
     updateHud();
   }
 
+  function showEndScreen(isVictory) {
+    if (!endOverlayEl) return;
+    const card = endOverlayEl.querySelector(".end-card");
+    if (card) {
+      card.classList.toggle("defeat", !isVictory);
+    }
+    if (endTitleEl) {
+      endTitleEl.textContent = isVictory ? "SECTOR 01 SECURED" : "REACTOR DESTROYED";
+    }
+    if (endSubtitleEl) {
+      endSubtitleEl.textContent = isVictory
+        ? "Level 1 survival objective complete!"
+        : "The central reactor has fallen.";
+    }
+    if (endScoreEl) endScoreEl.textContent = String(state.score);
+    if (endHpEl) {
+      const hpPct = Math.max(0, Math.round((state.reactor.hp / state.reactor.maxHp) * 100));
+      endHpEl.textContent = `${hpPct}%`;
+    }
+    if (restartBtn) {
+      restartBtn.textContent = isVictory ? "PLAY AGAIN" : "RETRY SECTOR";
+    }
+    endOverlayEl.classList.remove("hidden");
+  }
+
+  function resetGame() {
+    state.time = 0;
+    state.score = 0;
+    state.wave = 1;
+    state.victory = false;
+    state.enemies = [];
+    state.beams = [];
+    state.explosions = [];
+    state.debris = [];
+    state.connections = [];
+    state.selectedNodeId = null;
+    state.enemySpawnTimer = 1.5;
+
+    state.reactor.hp = state.reactor.maxHp;
+    state.reactor.shield = state.reactor.maxShield;
+    state.reactor.energy = 250;
+    state.reactor.damageFlash = 0;
+    state.reactor.destroyed = false;
+    state.reactor.destructionTime = 0;
+
+    if (endOverlayEl) {
+      endOverlayEl.classList.add("hidden");
+    }
+    updateHud();
+  }
+
   function update(dt) {
+    if (state.victory) return;
+
     state.time += dt;
     state.reactor.pulsePhase += dt * 2.4;
     state.radarAngle = (state.radarAngle + dt * 0.55) % (Math.PI * 2);
@@ -254,6 +328,11 @@
       updateEnemies(dt);
       updateCombat(dt);
       state.wave = 1 + Math.floor(state.time / 25);
+
+      if (state.time >= state.survivalTarget) {
+        state.victory = true;
+        showEndScreen(true);
+      }
     }
 
     updateHud();
@@ -619,10 +698,10 @@
       x,
       y,
       radius: 10,
-      speed: 48 + Math.random() * 24,
-      hp: 40,
-      maxHp: 40,
-      damage: 12,
+      speed: 38 + Math.random() * 14,
+      hp: 30,
+      maxHp: 30,
+      damage: 10,
       phase: Math.random() * Math.PI * 2,
     });
   }
@@ -642,7 +721,7 @@
     state.enemySpawnTimer -= dt;
     if (state.enemySpawnTimer <= 0) {
       spawnEnemy();
-      state.enemySpawnTimer = 2.2;
+      state.enemySpawnTimer = 3.0;
     }
 
     for (let i = enemies.length - 1; i >= 0; i--) {
@@ -1131,6 +1210,9 @@
     updateHud();
     window.addEventListener("resize", resizeCanvas);
     canvas.addEventListener("click", handleCanvasClick);
+    if (restartBtn) {
+      restartBtn.addEventListener("click", resetGame);
+    }
     window.addEventListener("keydown", (e) => {
       if (e.key === "k" || e.key === "K") {
         damageReactor(25);

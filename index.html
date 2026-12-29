@@ -52,6 +52,21 @@
 
     <main id="viewport">
       <canvas id="game-canvas" aria-label="Defense Grid Battlefield"></canvas>
+      <div id="tutorial-banner" role="status" aria-live="polite">
+        <span class="tutorial-badge">TUTORIAL</span>
+        <span id="tutorial-text">Click any defense node to select it.</span>
+      </div>
+      <div id="end-overlay" class="hidden" role="dialog" aria-modal="true">
+        <div class="end-card">
+          <h2 id="end-title">SECTOR 01 SECURED</h2>
+          <p id="end-subtitle">Survival objective complete.</p>
+          <div class="end-stats">
+            <span>SCORE: <strong id="end-score">0</strong></span>
+            <span>REACTOR: <strong id="end-hp">100%</strong></span>
+          </div>
+          <button id="restart-btn" type="button">PLAY AGAIN</button>
+        </div>
+      </div>
       <div class="hud-corner top-left" aria-hidden="true"></div>
       <div class="hud-corner top-right" aria-hidden="true"></div>
       <div class="hud-corner bottom-left" aria-hidden="true"></div>
