@@ -275,7 +275,14 @@ body {
   font-size: 0.9rem;
 }
 
-#restart-btn {
+.end-actions {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+}
+
+#restart-btn,
+#next-level-btn {
   padding: 10px 24px;
   font-size: 0.85rem;
   font-weight: 700;
@@ -287,6 +294,15 @@ body {
   cursor: pointer;
 }
 
-#restart-btn:hover {
-  background: #74f7ff;
+#next-level-btn {
+  background: var(--accent-green);
+}
+
+#next-level-btn.hidden {
+  display: none;
+}
+
+#restart-btn:hover,
+#next-level-btn:hover {
+  filter: brightness(1.15);
 }

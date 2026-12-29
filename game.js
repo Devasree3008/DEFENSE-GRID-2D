@@ -24,6 +24,10 @@
   const endScoreEl = document.getElementById("end-score");
   const endHpEl = document.getElementById("end-hp");
   const restartBtn = document.getElementById("restart-btn");
+  const nextLevelBtn = document.getElementById("next-level-btn");
+  const hudSectorEl = document.getElementById("hud-sector");
+
+  const CONNECTION_COST = 40;
 
   const state = {
     width: 0,
@@ -32,6 +36,7 @@
     time: 0,
     score: 0,
     wave: 1,
+    level: 1,
     survivalTarget: 60,
     victory: false,
     lastFrameTime: 0,
@@ -200,7 +205,10 @@
             : "Click another node to connect an energy beam.";
       } else {
         const remaining = Math.max(0, Math.ceil(state.survivalTarget - state.time));
-        tutorialTextEl.textContent = `Connect nodes to seal the grid. Survive ${remaining}s to win!`;
+        tutorialTextEl.textContent =
+          state.level === 2
+            ? `Sector 02: Links cost ${CONNECTION_COST} energy. Press E to switch nodes. Survive ${remaining}s!`
+            : `Connect nodes to seal the grid. Survive ${remaining}s to win!`;
       }
     }
   }
@@ -251,11 +259,13 @@
       card.classList.toggle("defeat", !isVictory);
     }
     if (endTitleEl) {
-      endTitleEl.textContent = isVictory ? "SECTOR 01 SECURED" : "REACTOR DESTROYED";
+      endTitleEl.textContent = isVictory
+        ? `SECTOR 0${state.level} SECURED`
+        : "REACTOR DESTROYED";
     }
     if (endSubtitleEl) {
       endSubtitleEl.textContent = isVictory
-        ? "Level 1 survival objective complete!"
+        ? `Level ${state.level} survival objective complete!`
         : "The central reactor has fallen.";
     }
     if (endScoreEl) endScoreEl.textContent = String(state.score);
@@ -266,7 +276,20 @@
     if (restartBtn) {
       restartBtn.textContent = isVictory ? "PLAY AGAIN" : "RETRY SECTOR";
     }
+    if (nextLevelBtn) {
+      nextLevelBtn.classList.toggle("hidden", !(isVictory && state.level === 1));
+    }
     endOverlayEl.classList.remove("hidden");
+  }
+
+  function startLevel(levelNum) {
+    state.level = levelNum;
+    state.survivalTarget = levelNum === 2 ? 75 : 60;
+    if (hudSectorEl) {
+      hudSectorEl.textContent = `SECTOR 0${levelNum} // ONLINE`;
+    }
+    initDefenseNodes(levelNum === 2 ? 8 : 6);
+    resetGame();
   }
 
   function resetGame() {
@@ -360,7 +383,7 @@
   }
 
   function drawBackground() {
-    const { width, height, reactor } = state;
+    const { width, height, reactor, level } = state;
     const bgGrad = ctx.createRadialGradient(
       reactor.x,
       reactor.y,
@@ -369,9 +392,15 @@
       reactor.y,
       Math.max(width, height) * 0.65
     );
-    bgGrad.addColorStop(0, "#0b1d33");
-    bgGrad.addColorStop(0.55, "#06101f");
-    bgGrad.addColorStop(1, "#030710");
+    if (level === 2) {
+      bgGrad.addColorStop(0, "#1f1224");
+      bgGrad.addColorStop(0.55, "#110a18");
+      bgGrad.addColorStop(1, "#05040a");
+    } else {
+      bgGrad.addColorStop(0, "#0b1d33");
+      bgGrad.addColorStop(0.55, "#06101f");
+      bgGrad.addColorStop(1, "#030710");
+    }
 
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, width, height);
@@ -688,20 +717,21 @@
   }
 
   function spawnEnemy() {
-    const { width, height, reactor } = state;
+    const { width, height, reactor, level } = state;
     const angle = Math.random() * Math.PI * 2;
     const spawnDist = Math.hypot(width, height) * 0.52;
     const x = reactor.x + Math.cos(angle) * spawnDist;
     const y = reactor.y + Math.sin(angle) * spawnDist;
+    const isHard = level === 2;
 
     state.enemies.push({
       x,
       y,
       radius: 10,
-      speed: 38 + Math.random() * 14,
-      hp: 30,
-      maxHp: 30,
-      damage: 10,
+      speed: isHard ? 55 + Math.random() * 23 : 38 + Math.random() * 14,
+      hp: isHard ? 50 : 30,
+      maxHp: isHard ? 50 : 30,
+      damage: isHard ? 16 : 10,
       phase: Math.random() * Math.PI * 2,
     });
   }
@@ -721,7 +751,7 @@
     state.enemySpawnTimer -= dt;
     if (state.enemySpawnTimer <= 0) {
       spawnEnemy();
-      state.enemySpawnTimer = 3.0;
+      state.enemySpawnTimer = state.level === 2 ? 1.8 : 3.0;
     }
 
     for (let i = enemies.length - 1; i >= 0; i--) {
@@ -1001,7 +1031,22 @@
 
     if (existingIndex >= 0) {
       state.connections.splice(existingIndex, 1);
+      if (state.level === 2) {
+        state.reactor.energy = Math.min(
+          state.reactor.maxEnergy,
+          state.reactor.energy + CONNECTION_COST * 0.5
+        );
+      }
     } else {
+      if (state.level === 2 && state.reactor.energy < CONNECTION_COST) {
+        if (tutorialTextEl) {
+          tutorialTextEl.textContent = `Insufficient energy! Need ${CONNECTION_COST} energy to link nodes.`;
+        }
+        return;
+      }
+      if (state.level === 2) {
+        state.reactor.energy -= CONNECTION_COST;
+      }
       state.connections.push({ a, b });
     }
   }
@@ -1213,12 +1258,21 @@
     if (restartBtn) {
       restartBtn.addEventListener("click", resetGame);
     }
+    if (nextLevelBtn) {
+      nextLevelBtn.addEventListener("click", () => startLevel(2));
+    }
     window.addEventListener("keydown", (e) => {
       if (e.key === "k" || e.key === "K") {
         damageReactor(25);
+      } else if ((e.key === "e" || e.key === "E") && state.selectedNodeId !== null) {
+        const node = state.nodes.find((n) => n.id === state.selectedNodeId);
+        if (node) {
+          node.active = !node.active;
+          updateHud();
+        }
       }
     });
-    window.defenseGrid = { state, damageReactor };
+    window.defenseGrid = { state, damageReactor, startLevel };
     requestAnimationFrame(gameLoop);
   }
 

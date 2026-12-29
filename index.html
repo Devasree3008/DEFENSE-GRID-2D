@@ -12,7 +12,7 @@
       <div class="hud-brand">
         <span class="status-dot" aria-hidden="true"></span>
         <h1>DEFENSE GRID</h1>
-        <span class="hud-tag">SECTOR 01 // ONLINE</span>
+        <span id="hud-sector" class="hud-tag">SECTOR 01 // ONLINE</span>
       </div>
       <div class="hud-metrics">
         <div class="metric">
@@ -64,7 +64,10 @@
             <span>SCORE: <strong id="end-score">0</strong></span>
             <span>REACTOR: <strong id="end-hp">100%</strong></span>
           </div>
-          <button id="restart-btn" type="button">PLAY AGAIN</button>
+          <div class="end-actions">
+            <button id="restart-btn" type="button">PLAY AGAIN</button>
+            <button id="next-level-btn" type="button" class="hidden">NEXT SECTOR</button>
+          </div>
         </div>
       </div>
       <div class="hud-corner top-left" aria-hidden="true"></div>
