@@ -45,6 +45,8 @@
     nodes: [],
     connections: [],
     enemies: [],
+    beams: [],
+    explosions: [],
     enemySpawnTimer: 1.5,
     selectedNodeId: null,
     radarAngle: 0,
@@ -88,6 +90,7 @@
         hp: 100,
         maxHp: 100,
         active: true,
+        fireCooldown: 0,
       });
     }
     positionDefenseNodes();
@@ -228,6 +231,7 @@
       );
 
       updateEnemies(dt);
+      updateCombat(dt);
     }
 
     updateHud();
@@ -644,6 +648,7 @@
       }
 
       if (e.hp <= 0) {
+        spawnExplosion(e.x, e.y);
         enemies.splice(i, 1);
         continue;
       }
@@ -702,6 +707,131 @@
         ctx.fillRect(bx, by, barW * Math.max(0, e.hp / e.maxHp), barH);
       }
     }
+    ctx.restore();
+  }
+
+  function spawnExplosion(x, y) {
+    const sparks = [];
+    for (let i = 0; i < 12; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const spd = 40 + Math.random() * 110;
+      sparks.push({
+        x,
+        y,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd,
+        size: 1.5 + Math.random() * 2.5,
+      });
+    }
+    state.explosions.push({
+      x,
+      y,
+      radius: 4,
+      maxRadius: 32,
+      life: 1.0,
+      sparks,
+    });
+  }
+
+  function isNodeConnected(nodeId) {
+    return state.connections.some((c) => c.a === nodeId || c.b === nodeId);
+  }
+
+  function updateCombat(dt) {
+    const { nodes, enemies, beams, explosions } = state;
+    const detectRange = 175;
+
+    for (const node of nodes) {
+      if (node.fireCooldown > 0) {
+        node.fireCooldown = Math.max(0, node.fireCooldown - dt);
+      }
+
+      if (!node.active || !isNodeConnected(node.id) || node.fireCooldown > 0) {
+        continue;
+      }
+
+      // Detect nearest enemy within range
+      let target = null;
+      let bestDist = detectRange;
+      for (const e of enemies) {
+        const d = Math.hypot(e.x - node.x, e.y - node.y);
+        if (d <= bestDist) {
+          bestDist = d;
+          target = e;
+        }
+      }
+
+      if (target) {
+        node.fireCooldown = 0.45;
+        target.hp -= 22;
+        beams.push({
+          x1: node.x,
+          y1: node.y,
+          x2: target.x,
+          y2: target.y,
+          life: 1.0,
+        });
+
+        if (target.hp <= 0) {
+          spawnExplosion(target.x, target.y);
+          const idx = enemies.indexOf(target);
+          if (idx >= 0) enemies.splice(idx, 1);
+        }
+      }
+    }
+
+    for (let i = beams.length - 1; i >= 0; i--) {
+      beams[i].life -= dt * 5.5;
+      if (beams[i].life <= 0) beams.splice(i, 1);
+    }
+
+    for (let i = explosions.length - 1; i >= 0; i--) {
+      const ex = explosions[i];
+      ex.life -= dt * 2.4;
+      ex.radius += dt * 70;
+      for (const s of ex.sparks) {
+        s.x += s.vx * dt;
+        s.y += s.vy * dt;
+        s.vx *= 0.94;
+        s.vy *= 0.94;
+      }
+      if (ex.life <= 0) explosions.splice(i, 1);
+    }
+  }
+
+  function drawCombatEffects() {
+    const { beams, explosions } = state;
+    ctx.save();
+
+    for (const b of beams) {
+      ctx.strokeStyle = `rgba(44, 245, 156, ${b.life})`;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(b.x1, b.y1);
+      ctx.lineTo(b.x2, b.y2);
+      ctx.stroke();
+
+      ctx.strokeStyle = `rgba(255, 255, 255, ${b.life * 0.85})`;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(b.x1, b.y1);
+      ctx.lineTo(b.x2, b.y2);
+      ctx.stroke();
+    }
+
+    for (const ex of explosions) {
+      ctx.strokeStyle = `rgba(255, 150, 60, ${ex.life})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(ex.x, ex.y, ex.radius, 0, Math.PI * 2);
+      ctx.stroke();
+
+      for (const s of ex.sparks) {
+        ctx.fillStyle = `rgba(255, 210, 100, ${ex.life})`;
+        ctx.fillRect(s.x - s.size * 0.5, s.y - s.size * 0.5, s.size, s.size);
+      }
+    }
+
     ctx.restore();
   }
 
@@ -912,6 +1042,7 @@
     drawNodeConnections();
     drawDefenseNodes();
     drawEnemies();
+    drawCombatEffects();
     drawCentralReactor();
   }
 
