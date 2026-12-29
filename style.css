@@ -405,7 +405,14 @@ body {
 }
 
 .lvl-btn,
-.menu-actions button {
+.menu-actions .menu-highscore {
+  margin-top: 14px;
+  font-size: 0.78rem;
+  letter-spacing: 0.14em;
+  color: var(--cyan-dim);
+}
+
+button {
   padding: 9px 16px;
   font-size: 0.8rem;
   font-weight: 700;
@@ -442,6 +449,46 @@ body {
 }
 
 .menu-highscore {
+  margin-top: 14px;
+  font-size: 0.78rem;
+  letter-spacing: 0.14em;
+  color: var(--cyan-dim);
+}
+
+button {
+  transition: transform 0.12s ease, filter 0.15s ease, box-shadow 0.15s ease;
+}
+
+button:hover {
+  filter: brightness(1.15);
+  box-shadow: 0 0 12px rgba(0, 229, 255, 0.25);
+}
+
+button:active {
+  transform: scale(0.97);
+}
+
+@media (max-width: 680px) {
+  #hud-top {
+    height: auto;
+    min-height: 52px;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 8px 12px;
+  }
+
+  .hud-metrics {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  #tutorial-banner {
+    top: 8px;
+    max-width: 92vw;
+    font-size: 0.72rem;
+    padding: 6px 10px;
+  }
+}
   margin-top: 14px;
   font-size: 0.78rem;
   letter-spacing: 0.14em;
