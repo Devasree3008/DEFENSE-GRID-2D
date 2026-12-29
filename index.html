@@ -47,6 +47,7 @@
           <span class="metric-label">FPS</span>
           <span id="fps-val" class="metric-value">60</span>
         </div>
+        <button id="pause-btn" type="button" aria-label="Pause Game">PAUSE</button>
         <button id="mute-btn" type="button" aria-label="Toggle Audio">AUDIO: ON</button>
       </div>
     </header>
@@ -57,6 +58,47 @@
         <span class="tutorial-badge">TUTORIAL</span>
         <span id="tutorial-text">Click any defense node to select it.</span>
       </div>
+      <div id="menu-overlay" role="dialog" aria-modal="true">
+        <div class="menu-card">
+          <h2>DEFENSE GRID</h2>
+          <p class="menu-subtitle">TACTICAL REACTOR DEFENSE</p>
+
+          <div class="menu-section">
+            <span class="menu-label">SELECT SECTOR</span>
+            <div class="level-select">
+              <button id="select-lvl-1" type="button" class="lvl-btn active">SECTOR 01</button>
+              <button id="select-lvl-2" type="button" class="lvl-btn">SECTOR 02</button>
+            </div>
+          </div>
+
+          <div class="menu-actions">
+            <button id="start-game-btn" type="button" class="primary-btn">START MISSION</button>
+            <button id="instructions-btn" type="button">INSTRUCTIONS</button>
+            <button id="menu-audio-btn" type="button">AUDIO: ON</button>
+          </div>
+
+          <div id="instructions-panel" class="hidden">
+            <ul>
+              <li><strong>Link Nodes:</strong> Click two nodes to form an energy beam (Cost: 40).</li>
+              <li><strong>Unlink:</strong> Right-click a node or press <strong>X</strong> to refund 50% energy.</li>
+              <li><strong>Switch Node:</strong> Press <strong>E</strong> on a selected node to toggle power.</li>
+              <li><strong>Barriers:</strong> Click <strong>SW-01 / SW-02</strong> (or press <strong>1 / 2</strong>) for timed shields.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <div id="pause-overlay" class="hidden" role="dialog" aria-modal="true">
+        <div class="menu-card">
+          <h2>MISSION PAUSED</h2>
+          <div class="menu-actions">
+            <button id="resume-btn" type="button" class="primary-btn">RESUME</button>
+            <button id="pause-restart-btn" type="button">RESTART</button>
+            <button id="main-menu-btn" type="button">MAIN MENU</button>
+          </div>
+        </div>
+      </div>
+
       <div id="end-overlay" class="hidden" role="dialog" aria-modal="true">
         <div class="end-card">
           <h2 id="end-title">SECTOR 01 SECURED</h2>

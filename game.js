@@ -27,6 +27,18 @@
   const nextLevelBtn = document.getElementById("next-level-btn");
   const hudSectorEl = document.getElementById("hud-sector");
   const muteBtn = document.getElementById("mute-btn");
+  const pauseBtn = document.getElementById("pause-btn");
+  const menuOverlayEl = document.getElementById("menu-overlay");
+  const pauseOverlayEl = document.getElementById("pause-overlay");
+  const startGameBtn = document.getElementById("start-game-btn");
+  const instructionsBtn = document.getElementById("instructions-btn");
+  const instructionsPanel = document.getElementById("instructions-panel");
+  const menuAudioBtn = document.getElementById("menu-audio-btn");
+  const selectLvl1Btn = document.getElementById("select-lvl-1");
+  const selectLvl2Btn = document.getElementById("select-lvl-2");
+  const resumeBtn = document.getElementById("resume-btn");
+  const pauseRestartBtn = document.getElementById("pause-restart-btn");
+  const mainMenuBtn = document.getElementById("main-menu-btn");
 
   const CONNECTION_COST = 40;
 
@@ -123,6 +135,9 @@
       muteBtn.textContent = audio.muted ? "AUDIO: OFF" : "AUDIO: ON";
       muteBtn.classList.toggle("muted", audio.muted);
     }
+    if (menuAudioBtn) {
+      menuAudioBtn.textContent = audio.muted ? "AUDIO: OFF" : "AUDIO: ON";
+    }
   }
 
   const state = {
@@ -138,6 +153,9 @@
     level: 1,
     survivalTarget: 60,
     victory: false,
+    paused: true,
+    menuOpen: true,
+    selectedMenuLevel: 1,
     lastFrameTime: 0,
     fpsAccumulator: 0,
     fpsFrames: 0,
@@ -450,7 +468,7 @@
   }
 
   function update(dt) {
-    if (state.victory) return;
+    if (state.victory || state.paused || state.menuOpen) return;
 
     state.time += dt;
     state.reactor.pulsePhase += dt * 2.4;
@@ -1674,6 +1692,34 @@
     updateHud();
   }
 
+  function togglePause() {
+    if (state.menuOpen || state.victory || state.reactor.destroyed) return;
+    state.paused = !state.paused;
+    if (pauseOverlayEl) {
+      pauseOverlayEl.classList.toggle("hidden", !state.paused);
+    }
+    if (pauseBtn) {
+      pauseBtn.textContent = state.paused ? "RESUME" : "PAUSE";
+    }
+  }
+
+  function openMainMenu() {
+    state.menuOpen = true;
+    state.paused = true;
+    if (pauseOverlayEl) pauseOverlayEl.classList.add("hidden");
+    if (endOverlayEl) endOverlayEl.classList.add("hidden");
+    if (menuOverlayEl) menuOverlayEl.classList.remove("hidden");
+  }
+
+  function startFromMenu() {
+    ensureAudio();
+    state.menuOpen = false;
+    state.paused = false;
+    if (menuOverlayEl) menuOverlayEl.classList.add("hidden");
+    if (pauseBtn) pauseBtn.textContent = "PAUSE";
+    startLevel(state.selectedMenuLevel);
+  }
+
   function init() {
     resizeCanvas();
     initParticles();
@@ -1692,6 +1738,46 @@
     }
     if (muteBtn) {
       muteBtn.addEventListener("click", toggleMute);
+    }
+    if (menuAudioBtn) {
+      menuAudioBtn.addEventListener("click", toggleMute);
+    }
+    if (pauseBtn) {
+      pauseBtn.addEventListener("click", togglePause);
+    }
+    if (startGameBtn) {
+      startGameBtn.addEventListener("click", startFromMenu);
+    }
+    if (instructionsBtn && instructionsPanel) {
+      instructionsBtn.addEventListener("click", () => {
+        instructionsPanel.classList.toggle("hidden");
+      });
+    }
+    if (selectLvl1Btn && selectLvl2Btn) {
+      selectLvl1Btn.addEventListener("click", () => {
+        state.selectedMenuLevel = 1;
+        selectLvl1Btn.classList.add("active");
+        selectLvl2Btn.classList.remove("active");
+      });
+      selectLvl2Btn.addEventListener("click", () => {
+        state.selectedMenuLevel = 2;
+        selectLvl2Btn.classList.add("active");
+        selectLvl1Btn.classList.remove("active");
+      });
+    }
+    if (resumeBtn) {
+      resumeBtn.addEventListener("click", togglePause);
+    }
+    if (pauseRestartBtn) {
+      pauseRestartBtn.addEventListener("click", () => {
+        state.paused = false;
+        if (pauseOverlayEl) pauseOverlayEl.classList.add("hidden");
+        if (pauseBtn) pauseBtn.textContent = "PAUSE";
+        resetGame();
+      });
+    }
+    if (mainMenuBtn) {
+      mainMenuBtn.addEventListener("click", openMainMenu);
     }
     window.addEventListener("keydown", (e) => {
       if (e.key === "k" || e.key === "K") {
@@ -1716,6 +1802,8 @@
         }
       } else if ((e.key === "r" || e.key === "R") && (state.victory || state.reactor.destroyed)) {
         resetGame();
+      } else if (e.key === "p" || e.key === "P") {
+        togglePause();
       }
     });
     window.defenseGrid = { state, damageReactor, startLevel };

@@ -324,3 +324,125 @@ body {
 #next-level-btn:hover {
   filter: brightness(1.15);
 }
+
+#pause-btn {
+  padding: 4px 10px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--text-main);
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--border-glow);
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+#menu-overlay,
+#pause-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(3, 7, 16, 0.84);
+  backdrop-filter: blur(5px);
+  z-index: 12;
+}
+
+#menu-overlay.hidden,
+#pause-overlay.hidden,
+#instructions-panel.hidden {
+  display: none;
+}
+
+.menu-card {
+  width: min(420px, 90vw);
+  text-align: center;
+  padding: 28px 32px;
+  background: var(--bg-panel);
+  border: 1px solid var(--cyan);
+  border-radius: 6px;
+  box-shadow: 0 0 36px rgba(0, 229, 255, 0.22);
+}
+
+.menu-card h2 {
+  font-size: 1.5rem;
+  letter-spacing: 0.2em;
+  color: var(--cyan);
+  margin-bottom: 6px;
+}
+
+.menu-subtitle {
+  font-size: 0.75rem;
+  letter-spacing: 0.16em;
+  color: var(--text-muted);
+  margin-bottom: 20px;
+}
+
+.menu-section {
+  margin-bottom: 18px;
+}
+
+.menu-label {
+  display: block;
+  font-size: 0.7rem;
+  letter-spacing: 0.14em;
+  color: var(--text-muted);
+  margin-bottom: 8px;
+}
+
+.level-select {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+}
+
+.lvl-btn,
+.menu-actions button {
+  padding: 9px 16px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--text-main);
+  background: rgba(0, 229, 255, 0.08);
+  border: 1px solid var(--border-glow);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.lvl-btn.active {
+  background: rgba(0, 229, 255, 0.25);
+  border-color: var(--cyan);
+  color: var(--cyan);
+}
+
+.menu-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.menu-actions .primary-btn {
+  background: var(--cyan);
+  color: var(--bg-deep);
+  border-color: var(--cyan);
+}
+
+#instructions-panel {
+  margin-top: 16px;
+  text-align: left;
+  padding: 12px 14px;
+  background: rgba(4, 8, 17, 0.75);
+  border: 1px solid rgba(0, 229, 255, 0.25);
+  border-radius: 4px;
+  font-size: 0.78rem;
+  line-height: 1.5;
+  color: var(--text-main);
+}
+
+#instructions-panel ul {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
